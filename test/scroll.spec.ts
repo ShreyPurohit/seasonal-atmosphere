@@ -6,7 +6,7 @@ const coarse = (page: Page) => page.addInitScript(() => {
   const real = window.matchMedia.bind(window);
   window.matchMedia = (q) => (q === '(pointer: coarse)' ? real('all') : real(q));
 });
-const snow = (page: Page) => page.evaluate(() => { window.weather = window.start(window.snow({ sky: true }), { amount: 'heavy', controls: false }); });
+const snow = (page: Page) => page.evaluate(() => { window.weather = window.start(window.snow(), { amount: 'heavy', controls: false }); });
 /** The average colour of a rectangle on the screen. */
 const colour = async (page: Page, x: number, y: number, width: number, height: number) => {
   const png = (await page.screenshot({ clip: { x, y, width, height } })).toString('base64');

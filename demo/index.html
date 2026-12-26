@@ -2,21 +2,21 @@
 <html lang="en" data-theme="light">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Seasonal Atmosphere: snow, petals, leaves and rain for your website</title>
-<meta name="description" content="A small package that lets snow, blossom petals, autumn leaves or rain fall over a website while keeping clear of its words.">
+<title>Seasonal Atmosphere: snow, petals, fireflies and more for your website</title>
+<meta name="description" content="A small package that lets snow, rain, petals, leaves, dandelion seeds or fireflies move over a website while keeping clear of its words.">
 <link rel="canonical" href="https://shreypurohit.github.io/seasonal-atmosphere/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://shreypurohit.github.io/seasonal-atmosphere/">
-<meta property="og:title" content="Snow, petals, leaves and rain for your website">
-<meta property="og:description" content="They fall over the whole page but keep clear of your words. Try all four scenes and copy the code.">
+<meta property="og:title" content="Snow, petals, fireflies and more for your website">
+<meta property="og:description" content="They move over the whole page but keep clear of your words. Try all six scenes and copy the code.">
 <meta property="og:image" content="https://shreypurohit.github.io/seasonal-atmosphere/scenes.jpg">
-<meta property="og:image:alt" content="Four pages, one each with snow, petals, leaves and rain">
+<meta property="og:image:alt" content="Six pages, one each with petals, leaves, dandelion seeds, snow, rain and fireflies">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4' fill='%231c4a63'/%3E%3Cpath d='M3 8h9a2.4 2.4 0 1 0-2.3-3.2M3 12h11a2.2 2.2 0 1 1-2.1 3M3 16h5' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   :root {
     --paper: #fbfcfd; --ink: #14252d; --soft: #465862; --line: #c3cdd2; --accent: #1c4a63; --on-accent: #fff; --track: #e6ebee;
-    --snow: #3d74a3; --petals: #c4467a; --leaves: #b8561d; --rain: #56707f;
+    --snow: #3d74a3; --petals: #c4467a; --leaves: #b8561d; --rain: #56707f; --dandelion: #7d7446; --fireflies: #a07400;
     --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
     --code: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
     --atmosphere-text: var(--ink); --atmosphere-surface: var(--paper); --atmosphere-border: var(--soft);
@@ -25,7 +25,7 @@
   }
   :root[data-theme=dark] {
     --paper: #10252f; --ink: #eef4f6; --soft: #b4c4cb; --line: #3d5561; --accent: #a9d3ea; --on-accent: #10252f; --track: #1c3642;
-    --snow: #a5d0f0; --petals: #f4a3c1; --leaves: #eb9552; --rain: #9fb9c7;
+    --snow: #a5d0f0; --petals: #f4a3c1; --leaves: #eb9552; --rain: #9fb9c7; --dandelion: #d9cfa0; --fireflies: #ffd45a;
     color-scheme: dark;
   }
   * { box-sizing: border-box }
@@ -48,7 +48,7 @@
 
   /* The year, with one line for each scene. Choosing a line starts that scene. */
   .year { max-width: 33rem }
-  .months, .scene { display: grid; grid-template-columns: 5.2rem 1fr; align-items: center }
+  .months, .scene { display: grid; grid-template-columns: 6.4rem 1fr; align-items: center }
   .months span { grid-column: 2; display: grid; grid-template-columns: repeat(12, 1fr); text-align: center; color: var(--soft); font-size: 13px }
   .scene { position: relative; min-height: 44px; padding: 0 10px 0 0; border-top: 1px solid var(--line); cursor: pointer }
   .scene:last-of-type { border-bottom: 1px solid var(--line) }
@@ -67,6 +67,7 @@
   .pick span { white-space: nowrap; min-height: 44px; display: grid; place-items: center; padding: 0 16px; border: 1px solid var(--soft); border-radius: 6px; cursor: pointer }
   .pick :checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent) }
   .pick :focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px }
+  .tone[hidden] { display: none }
   .calm { display: none; border-left: 4px solid var(--accent); padding-left: 12px; margin: 14px 0 0 }
   @media (prefers-reduced-motion: reduce) { .calm { display: block } }
 
@@ -117,6 +118,8 @@
 <script type="importmap">
 { "imports": {
   "seasonal-atmosphere": "./dist/index.js",
+  "seasonal-atmosphere/dandelion": "./dist/dandelion.js",
+  "seasonal-atmosphere/fireflies": "./dist/fireflies.js",
   "seasonal-atmosphere/snow": "./dist/snow.js",
   "seasonal-atmosphere/petals": "./dist/petals.js",
   "seasonal-atmosphere/leaves": "./dist/leaves.js",
@@ -127,9 +130,9 @@
 <main>
   <div class="wrap hero">
     <div>
-      <h1>Snow, petals, leaves and rain for your website</h1>
-      <p class="lead">They fall over the whole page but keep clear of your words, and visitors can switch them off.</p>
-      <p class="calm">Your device asks for less motion, so nothing falls until you turn it on with the button in the bottom corner. Your visitors get the same choice.</p>
+      <h1>Snow, petals, fireflies and more for your website</h1>
+      <p class="lead">They move over the whole page but keep clear of your words, and visitors can switch them off.</p>
+      <p class="calm">Your device asks for less motion, so nothing moves until you turn it on with the button in the bottom corner. Your visitors get the same choice.</p>
     </div>
 
     <div class="code">
@@ -160,15 +163,24 @@ start(leaves(), {
         <div class="months" aria-hidden="true"><span><i>J</i><i>F</i><i>M</i><i>A</i><i>M</i><i>J</i><i>J</i><i>A</i><i>S</i><i>O</i><i>N</i><i>D</i></span></div>
         <label class="scene" style="--c:var(--snow)"><input class="away" type="radio" name="scene" value="snow"><b>Snow</b><span class="bar"><i style="left:0;width:16.2%"></i><i style="left:91.5%;right:0"></i></span><span class="away">, 1 December to 28 February</span></label>
         <label class="scene" style="--c:var(--petals)"><input class="away" type="radio" name="scene" value="petals"><b>Petals</b><span class="bar"><i style="left:21.4%;width:14.2%"></i></span><span class="away">, 20 March to 10 May</span></label>
+        <label class="scene" style="--c:var(--dandelion)"><input class="away" type="radio" name="scene" value="dandelion"><b>Dandelion</b><span class="bar"><i style="left:29.9%;width:15.6%"></i></span><span class="away">, 20 April to 15 June</span></label>
+        <label class="scene" style="--c:var(--fireflies)"><input class="away" type="radio" name="scene" value="fireflies"><b>Fireflies</b><span class="bar"><i style="left:43.8%;width:14.2%"></i></span><span class="away">, 10 June to 31 July</span></label>
         <label class="scene" style="--c:var(--rain)"><input class="away" type="radio" name="scene" value="rain"><b>Rain</b><span class="bar"><i style="left:41.4%;width:25.2%"></i></span><span class="away">, 1 June to 31 August</span></label>
         <label class="scene" style="--c:var(--leaves)"><input class="away" type="radio" name="scene" value="leaves" checked><b>Leaves</b><span class="bar"><i style="left:72.3%;width:19.2%"></i></span><span class="away">, 22 September to 30 November</span></label>
       </fieldset>
-      <p class="note">Example dates for the north. This page ignores them, so you can try every scene.</p>
+      <p class="note">Example dates for the north. You can try every scene now.</p>
       <fieldset class="tone">
         <legend>Try it on a</legend>
         <label class="pick"><input class="away" type="radio" name="tone" value="light" checked><span>White page</span></label>
         <label class="pick"><input class="away" type="radio" name="tone" value="dark"><span>Dark page</span></label>
       </fieldset>
+      <fieldset class="tone" id="backgrounds">
+        <legend>Background</legend>
+        <label class="pick"><input class="away" type="radio" name="background" value="pale" checked><span>Pale</span></label>
+        <label class="pick"><input class="away" type="radio" name="background" value="evening"><span>Evening</span></label>
+        <label class="pick"><input class="away" type="radio" name="background" value="off"><span>Off</span></label>
+      </fieldset>
+      <p class="note" id="tinted"></p>
     </div>
   </div>
 
@@ -180,11 +192,13 @@ start(leaves(), {
         <tbody>
           <tr><th scope="row">Petals</th><td data-name="Use it on">Any page</td><td>The safest choice for a white page.</td></tr>
           <tr><th scope="row">Leaves</th><td data-name="Use it on">Any page</td><td>Their warm colours compete with yellow buttons and black-and-white photos.</td></tr>
-          <tr><th scope="row">Snow</th><td data-name="Use it on">Dark pages and photos</td><td>On a white page, add <code>sky: true</code>. Without it, flakes look like water drops.</td></tr>
-          <tr><th scope="row">Rain</th><td data-name="Use it on">Dark pages</td><td>On a white page of text, add <code>sky: true</code>. Leave it off for galleries, shops and cream backgrounds.</td></tr>
+          <tr><th scope="row">Dandelion</th><td data-name="Use it on">Any page</td><td>A few seeds that rise when the air moves. Click an empty spot to see it.</td></tr>
+          <tr><th scope="row">Snow</th><td data-name="Use it on">Dark pages and photos</td><td>Tints a white page, so the flakes show up. The evening background shows them best.</td></tr>
+          <tr><th scope="row">Rain</th><td data-name="Use it on">Dark pages</td><td>Tints a white page. Turn that off for galleries, shops and cream backgrounds.</td></tr>
+          <tr><th scope="row">Fireflies</th><td data-name="Use it on">Dark pages</td><td>Tint a white page. With that turned off, they only show on dark parts. They go dark in a gust, then return.</td></tr>
         </tbody>
       </table>
-      <p class="note"><code>sky</code> tints the light parts of a page, blue for snow and grey for rain. Photos and dark sections keep their colours.</p>
+      <p class="note"><strong>Snow, rain and fireflies change how a light background looks</strong> while they run. To keep your own colour, use <code>background: false</code>. Your CSS stays as it is. <code>'pale'</code> is gentle, and <code>'evening'</code> is deeper: lavender for snow and fireflies, blue-grey for rain. Photos and dark sections keep their colours.</p>
     </div>
   </section>
 
@@ -192,7 +206,7 @@ start(leaves(), {
     <div class="wrap two">
       <div>
         <h2>It reads the page underneath</h2>
-        <p>Snow, petals and leaves change their shading over a dark section like this one, and rain changes its ink. Everything fades out before it reaches a paragraph, a button or a form field.</p>
+        <p>Most scenes change their shading over a dark section like this one, and fireflies only light up where it is dark. Everything fades out before it reaches a paragraph, a button or a form field.</p>
       </div>
       <div>
         <h2>Visitors can play with it, or stop it</h2>
@@ -245,24 +259,28 @@ function stopWeather() {
   <footer class="wrap">
     <h2>What to know first</h2>
     <ul>
-      <li>It adds 10 to 11 KB to your site, compressed, with one scene.</li>
+      <li>It adds 9 to 11 KB to your site, compressed, with one scene.</li>
       <li>It covers the whole page. It cannot run inside one section.</li>
-      <li>It is tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in Next.js 16. All four scenes were also checked by hand in Chrome on an Android phone. It has not been tested on an iPhone, in Safari or Edge themselves, or with a screen reader yet.</li>
+      <li>It is tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in Next.js 16. Snow, petals, leaves and rain were also checked by hand in Chrome on an Android phone. It has not been tested on an iPhone, in Safari or Edge themselves, or with a screen reader yet.</li>
     </ul>
   </footer>
 </main>
 
 <script type="module">
   import { start } from 'seasonal-atmosphere';
+  import { dandelion } from 'seasonal-atmosphere/dandelion';
+  import { fireflies } from 'seasonal-atmosphere/fireflies';
   import { leaves } from 'seasonal-atmosphere/leaves';
   import { petals } from 'seasonal-atmosphere/petals';
   import { rain } from 'seasonal-atmosphere/rain';
   import { snow } from 'seasonal-atmosphere/snow';
 
   const scenes = {
-    snow: { make: snow, from: '12-01', to: '02-28', tone: 'dark', sky: true },
+    snow: { make: snow, from: '12-01', to: '02-28', tone: 'dark', usual: 'pale' },
     petals: { make: petals, from: '03-20', to: '05-10', tone: 'light' },
-    rain: { make: rain, from: '06-01', to: '08-31', tone: 'dark', sky: true },
+    dandelion: { make: dandelion, from: '04-20', to: '06-15', tone: 'light' },
+    fireflies: { make: fireflies, from: '06-10', to: '07-31', tone: 'dark', usual: 'evening' },
+    rain: { make: rain, from: '06-01', to: '08-31', tone: 'dark', usual: 'pale' },
     leaves: { make: leaves, from: '09-22', to: '11-30', tone: 'light' },
   };
   const $ = (id) => document.getElementById(id);
@@ -270,8 +288,8 @@ function stopWeather() {
   const choose = (name, value) => { document.querySelector(`input[name=${name}][value=${value}]`).checked = true; };
   let weather, running;
 
-  function code(kind, name, sky) {
-    const { from, to } = scenes[name], call = `${name}(${sky ? '{ sky: true }' : ''})`;
+  function code(kind, name, background) {
+    const { from, to } = scenes[name], call = `${name}(${background === undefined ? '' : `{ background: ${background && `'${background}'`} }`})`;
     const scene = `import { ${name} } from 'seasonal-atmosphere/${name}';`;
     if (kind === 'js') return `import { start } from 'seasonal-atmosphere';\n${scene}\n\nstart(${call}, {\n  from: '${from}',\n  to: '${to}',\n});`;
     return `${kind === 'next' ? "'use client';\n" : ''}import { Atmosphere } from 'seasonal-atmosphere/react';\n${scene}\n\nexport const Season = () => (\n  <Atmosphere\n    scene={${call}}\n    from="${from}"\n    to="${to}"\n  />\n);`;
@@ -284,14 +302,18 @@ function stopWeather() {
 
   function update(again) {
     const name = chosen('scene'), tone = chosen('tone'), kind = chosen('kind');
-    const sky = Boolean(scenes[name].sky && tone === 'light'), now = `${name} ${sky}`;
+    const { usual } = scenes[name], tints = Boolean(usual && tone === 'light'), choice = chosen('background');
+    const background = !tints || choice === usual ? undefined : choice === 'off' ? false : choice; // left out where it is the default
+    const now = `${name} ${tints} ${background}`;
     document.documentElement.dataset.theme = tone;
-    $('code').textContent = code(kind, name, sky);
+    $('backgrounds').hidden = $('tinted').hidden = !tints;
+    $('tinted').textContent = background !== false ? `${name[0].toUpperCase()}${name.slice(1)} ${name === 'fireflies' ? 'tint' : 'tints'} a light page by default. Choose Off to keep your own background.` : name === 'fireflies' ? 'Your own background stays, but fireflies only show on dark parts of the page.' : 'Your own background stays, but this scene is harder to see on white.';
+    $('code').textContent = code(kind, name, background);
     $('where').textContent = where[kind];
     if (now === running && !again) return;
     running = now;
     // Nothing is remembered here: a visitor who chose Off would otherwise find that no scene on this page starts.
-    weather = start(scenes[name].make({ sky }), { remember: false });
+    weather = start(scenes[name].make({ background }), { remember: false });
     $('state').textContent = '';
   }
 
@@ -303,6 +325,7 @@ function stopWeather() {
   }) ?? 'petals';
   choose('scene', season);
   choose('tone', scenes[season].tone);
+  if (scenes[season].usual) choose('background', scenes[season].usual);
   update();
 
   for (const input of document.querySelectorAll('input')) {
@@ -310,6 +333,7 @@ function stopWeather() {
     // A click, not a change: choosing the same scene again starts it after a visitor has turned it off. Arrow keys click too.
     else input.addEventListener('click', () => {
       choose('tone', scenes[input.value].tone); // show each scene where it looks best
+      if (scenes[input.value].usual) choose('background', scenes[input.value].usual);
       update(true);
     });
   }

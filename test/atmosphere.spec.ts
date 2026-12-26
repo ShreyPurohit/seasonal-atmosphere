@@ -54,7 +54,7 @@ test('stopping leaves no timer behind, at any moment of the painting', async ({ 
   const kept = await page.evaluate(async () => {
     const found: string[] = [];
     for (let ms = 0; ms < 60; ms += 2) {
-      const weather = window.start([window.leaves(), window.snow({ sky: true })]);
+      const weather = window.start([window.leaves(), window.snow()]);
       const until = performance.now() + ms;
       while (performance.now() < until) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
       void weather.stop({ fade: false });
@@ -99,7 +99,7 @@ test('respects reduced motion until the visitor turns it on', async ({ page }) =
   await begin(page);
   await page.waitForTimeout(400);
   expect((await ink(page)).all).toBe(-1);
-  await page.getByRole('button', { name: 'Weather off' }).click();
+  await page.getByRole('button', { name: 'Effects off' }).click();
   await page.getByRole('radio', { name: 'Leaves' }).check({ force: true });
   await showing(page);
   await page.evaluate(() => window.weather.stop()); // with the panel open
@@ -127,10 +127,10 @@ test('visitor choices work by keyboard and are remembered', async ({ page }) => 
   await page.keyboard.press('ArrowDown');
   await expect.poll(async () => (await ink(page)).all).toBe(-1);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Weather off' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Effects off' })).toBeFocused();
   await load(page);
   await begin(page);
-  await expect(page.getByRole('button', { name: 'Weather off' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Effects off' })).toBeVisible();
   await page.evaluate(() => window.weather.stop());
   await begin(page, { controls: false }); // nobody could turn it back on, so the old choice does not count
   await showing(page);
@@ -204,13 +204,17 @@ test('shows nothing in a browser that lacks a feature', async ({ page }) => {
   await page.evaluate(() => window.weather.stop());
 });
 
-for (const [name, sky] of [['snow', false], ['snow', true], ['petals', false], ['rain', false], ['rain', true]] as const) {
-  test(`${name}${sky ? ' with a sky' : ''}: keeps clear of the words, stops, and starts again`, async ({ page }) => {
+for (const [name, sky] of [
+  ['snow', false], ['snow', true], ['snow', 'evening'], ['petals', false], ['rain', false], ['rain', true], ['rain', 'evening'],
+  ['dandelion', false], ['fireflies', false], ['fireflies', 'pale'], ['fireflies', 'evening'],
+] as const) {
+  test(`${name}${sky ? ` with ${sky === true ? 'its usual' : sky === 'pale' ? 'a pale' : 'an evening'} background` : ''}: keeps clear of the words, stops, and starts again`, async ({ page }) => {
+    if (name === 'fireflies' && !sky) await page.evaluate(() => { document.body.style.cssText = 'background:#101a20;color:#eee'; });
     const before = await html(page);
-    const go = () => page.evaluate(([n, s]) => { window.weather = window.start(window[n]({ sky: s }), { amount: 'heavy' }); }, [name, sky] as const);
+    const go = () => page.evaluate(([n, s]) => { window.weather = window.start(window[n]({ background: s }), { amount: 'heavy' }); }, [name, sky] as const);
     await go();
     await showing(page);
-    await expect(hosts(page).locator('.sky')).toHaveCount(sky ? 1 : 0); // the page keeps its colours unless the owner asks
+    await expect(hosts(page).locator('.sky')).toHaveCount(sky ? 1 : 0); // the page keeps its colours if the owner asks
     // Averaged over a few seconds, because now and then a fading flake passes. Without the avoidance snow covers about 2%.
     // Rain is so thin that it covers little anyway, but its mask should leave nothing at all.
     let average = 0;
@@ -218,7 +222,7 @@ for (const [name, sky] of [['snow', false], ['snow', true], ['petals', false], [
       average += (await ink(page)).average / 12;
       await page.waitForTimeout(200);
     }
-    expect(average).toBeLessThan({ snow: 0.3, petals: 0.1, rain: 0.01 }[name]);
+    expect(average).toBeLessThan({ snow: 0.3, petals: 0.1, rain: 0.01, dandelion: 0.1, fireflies: 0.1 }[name]);
     await page.evaluate(() => window.weather.stop());
     await nothingLeft(page);
     expect(await html(page)).toBe(before);
@@ -230,26 +234,83 @@ for (const [name, sky] of [['snow', false], ['snow', true], ['petals', false], [
   });
 }
 
-test('visitors can switch between four scenes, and the sky goes with its scene', async ({ page }) => {
+test('visitors can switch between all six scenes, and the background goes with its scene', async ({ page }) => {
   await page.evaluate(() => {
-    window.weather = window.start([window.snow({ sky: true }), window.petals(), window.leaves(), window.rain()]);
+    window.weather = window.start([window.snow(), window.petals(), window.leaves(), window.rain({ background: false }), window.dandelion(), window.fireflies()]);
   });
   await showing(page);
   const sky = hosts(page).locator('.sky');
   await expect(hosts(page).locator('canvas:not([aria-hidden=true])')).toHaveCount(0); // decoration, to a screen reader
   await expect(sky).toBeVisible();
   await page.getByRole('button', { name: 'Snow' }).click();
-  for (const next of ['Petals', 'Leaves', 'Rain', 'Snow']) {
+  // every name fits its button, also in a wide font
+  for (const font of ['', 'bold 16px Verdana, "DejaVu Sans", sans-serif']) {
+    expect(await hosts(page).evaluate((host, f) => {
+      const box = host.shadowRoot!.querySelector<HTMLElement>('.box')!, panel = box.querySelector('.panel')!.getBoundingClientRect();
+      box.style.font = f;
+      return [...box.querySelectorAll<HTMLElement>('label span')].filter((s) => s.scrollWidth > s.clientWidth || s.getBoundingClientRect().right > panel.right - 8).map((s) => s.textContent);
+    }, font)).toEqual([]);
+  }
+  for (const next of ['Petals', 'Leaves', 'Rain', 'Dandelion', 'Fireflies', 'Snow']) {
     await page.getByRole('radio', { name: next }).check({ force: true });
     await expect(page.getByRole('button', { name: next })).toBeVisible();
-    await expect(sky).toBeVisible({ visible: next === 'Snow', timeout: 10_000 });
+    await expect(sky.filter({ visible: true })).toHaveCount(next === 'Snow' || next === 'Fireflies' ? 1 : 0, { timeout: 10_000 });
     await showing(page);
   }
   await page.evaluate(() => window.weather.stop());
   await nothingLeft(page);
 });
 
-test('the sky tints white paper, and leaves dark letters and pictures alone', async ({ page }) => {
+test('light pages are tinted unless the owner says no, each background has its own colour, and the same options give the same scene', async ({ page }) => {
+  const tint = (name: 'snow' | 'rain' | 'fireflies', background?: boolean | 'pale' | 'evening') => page.evaluate(async ([n, s]) => {
+    const weather = window.start(s === undefined ? window[n]() : window[n]({ background: s }));
+    const root = document.querySelector('[data-seasonal-atmosphere]')!.shadowRoot!;
+    let c: HTMLCanvasElement | null = null;
+    while (!(c = root.querySelector<HTMLCanvasElement>('.sky canvas'))) await new Promise((r) => setTimeout(r, 30));
+    let colour = '';
+    while (!colour || colour === '255,255,255') { // it fades in
+      await new Promise((r) => setTimeout(r, 700));
+      colour = [...c.getContext('2d')!.getImageData(c.width * 0.8, 40, 1, 1).data].slice(0, 3).join();
+    }
+    await weather.stop({ fade: false });
+    return colour;
+  }, [name, background] as const);
+  expect(await tint('snow')).toBe('222,236,250');
+  expect(await tint('rain')).toBe('214,221,228');
+  expect(await tint('fireflies')).toBe('203,206,238');
+  expect(await tint('snow', 'evening')).toBe('203,206,238');
+  expect(await tint('rain', 'evening')).toBe('193,203,217');
+  expect(await tint('fireflies', 'pale')).toBe('221,224,246');
+  // React compares scenes, so a new one on every render would start it all again.
+  expect(await page.evaluate(() => (['snow', 'rain', 'fireflies'] as const).map((n) => {
+    const s = window[n];
+    return [s() === s({ background: true }), s() === s({ background: n === 'fireflies' ? 'evening' : 'pale' }), new Set([s({ background: false }), s({ background: 'pale' }), s({ background: 'evening' })]).size === 3];
+  }).flat().every(Boolean) && window.dandelion() === window.dandelion())).toBe(true);
+  await nothingLeft(page);
+});
+
+test('fireflies show nothing on a white page without a background, and go dark in a gust', async ({ page }) => {
+  await page.evaluate(() => { window.weather = window.start(window.fireflies({ background: false }), { amount: 'heavy' }); });
+  await expect.poll(async () => (await ink(page)).all, { timeout: 15_000 }).toBeGreaterThanOrEqual(0);
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(300);
+    expect((await ink(page)).all).toBe(0);
+  }
+  await page.evaluate(async () => {
+    await window.weather.stop({ fade: false });
+    document.body.style.background = '#101a20';
+    window.weather = window.start(window.fireflies({ background: false }), { amount: 'heavy' });
+  });
+  await showing(page);
+  await page.waitForTimeout(1500);
+  const before = (await ink(page)).all;
+  await page.getByRole('button', { name: 'Fireflies' }).click();
+  await page.getByRole('button', { name: 'Send a gust' }).click();
+  await expect.poll(async () => (await ink(page)).all, { intervals: [100], timeout: 4000 }).toBeLessThan(before * 0.25);
+  await expect.poll(async () => (await ink(page)).all, { timeout: 15_000 }).toBeGreaterThan(300); // and they return
+});
+
+test('the background tints white paper, and leaves dark letters and pictures alone', async ({ page }) => {
   await page.evaluate(() => {
     const c = Object.assign(document.createElement('canvas'), { width: 120, height: 120 });
     c.style.cssText = 'position:absolute;left:700px;top:60px';
@@ -285,7 +346,7 @@ test('the sky tints white paper, and leaves dark letters and pictures alone', as
       return [...seen].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
     }, png);
   };
-  await page.evaluate(() => { window.weather = window.start(window.snow({ sky: true }), { amount: 'light' }); });
+  await page.evaluate(() => { window.weather = window.start(window.snow(), { amount: 'light' }); });
   await showing(page);
   await page.waitForTimeout(3000); // fully arrived
   const [r, g, b] = await colour(1000, 60);

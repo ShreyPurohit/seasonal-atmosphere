@@ -1,13 +1,29 @@
 import { clamp, mix, smooth } from './math.js';
 import { CELL, type PageMap } from './page.js';
 import { blur, layer, toCanvas } from './pixels.js';
-import type { View } from './scene.js';
+import type { Scene, View } from './scene.js';
 
 const STRENGTH = 0.8;
 
-export interface SkyOptions {
-  /** Tint light parts of the page with a pale sky, so the scene shows up on white. Default: false. */
-  sky?: boolean;
+export interface BackgroundOptions {
+  /**
+   * On light pages, tints the background while the scene runs, so that the scene shows up. Your CSS stays as it is.
+   * `false` leaves your background alone. `'pale'` is a gentle tint, `'evening'` a deeper one.
+   * Default: true, which picks the one that suits the scene.
+   */
+  background?: boolean | 'pale' | 'evening';
+}
+
+/** The tint, and what lies over it towards the bottom of the screen. */
+export type SkyColours = readonly [tint: readonly number[], bottom: string];
+
+export const LAVENDER: SkyColours = [[190, 194, 234], '#fff0'];
+
+/** A scene without a sky and with each of them. All are made once, so React sees the same scene on every render. */
+export function withSkies(define: (colours?: SkyColours) => Scene, pale: SkyColours, evening: SkyColours, usual: 'pale' | 'evening') {
+  const plain = define(), tinted = { pale: define(pale), evening: define(evening) };
+  return ({ background = true }: BackgroundOptions = {}): Scene =>
+    background === 'pale' || background === 'evening' ? tinted[background] : background ? tinted[usual] : plain;
 }
 
 /** How much sky a point of the page should have: none on dark areas and strong colours. */
@@ -63,14 +79,15 @@ function paintTint(page: PageMap, colour: readonly number[]) {
 export type Sky = ReturnType<typeof makeSky>;
 
 /**
- * Pale snow and rain cannot be seen against white paper, so light areas get a sky behind them.
+ * Snow, rain and fireflies cannot be seen against white paper, so light areas get a sky behind them.
  * The layer multiplies, so dark letters stay dark. It skips photos, dark areas and strong colours.
  */
-export function makeSky(colour: readonly number[], bottom: string) {
+export function makeSky([colour, bottom]: SkyColours) {
   // It is laid on the page itself, not on the screen, so the browser scrolls both together and it can never trail behind.
   const box = document.createElement('div'), canvas = layer(1, 1), g = canvas.getContext('2d', { alpha: false })!;
   const shade = document.createElement('div'); // paler towards the bottom of the screen
   box.className = 'sky';
+  box.dataset.about = 'Tint from seasonal-atmosphere. To turn it off, pass { background: false } to the scene.'; // for whoever inspects the page
   box.setAttribute('aria-hidden', 'true');
   canvas.setAttribute('aria-hidden', 'true');
   box.append(canvas, shade);

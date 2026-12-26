@@ -1,7 +1,7 @@
 import { clamp, mix, random, smooth, TAU, type Random } from './math.js';
 import { blur, toCanvas } from './pixels.js';
-import type { Particle, Scene, SceneDefinition } from './scene.js';
-import { makeSky, type Sky, type SkyOptions } from './sky.js';
+import type { Particle, SceneDefinition } from './scene.js';
+import { LAVENDER, makeSky, withSkies, type Sky, type SkyColours } from './sky.js';
 
 // Snow: many, light, slow, almost straight down between gusts. Irregular clumps, never perfect circles.
 
@@ -61,7 +61,7 @@ interface Art {
   sky?: Sky;
 }
 
-const define = (withSky: boolean): SceneDefinition<Flake, Art> => ({
+const define = (colours?: SkyColours): SceneDefinition<Flake, Art> => ({
   id: 'snow',
   label: 'Snow',
   thin: 0.45,
@@ -77,7 +77,7 @@ const define = (withSky: boolean): SceneDefinition<Flake, Art> => ({
       }
       flakes[light].push(set);
     }
-    return { flakes, sky: withSky ? makeSky([214, 231, 249], '#fff6') : undefined };
+    return { flakes, sky: colours && makeSky(colours) };
   },
   make(u, _index, rnd) {
     const z = Math.pow(u, 2.05), near = smooth(0.955, 1, z);
@@ -123,7 +123,5 @@ const define = (withSky: boolean): SceneDefinition<Flake, Art> => ({
   },
 });
 
-const plain = /* @__PURE__ */ define(false), tinted = /* @__PURE__ */ define(true); // made once, so React sees the same scene on every render
-
-/** Soft snow. White flakes hardly show on white pages, so turn on `sky` there. */
-export const snow = ({ sky = false }: SkyOptions = {}): Scene => (sky ? tinted : plain);
+/** Soft snow. On light pages it tints the background, unless you pass `background: false`. */
+export const snow = /* @__PURE__ */ withSkies(define, [[214, 231, 249], '#fff6'], LAVENDER, 'pale');

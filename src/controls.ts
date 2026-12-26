@@ -16,14 +16,14 @@ color:var(--t);font-size:16px;font-weight:400;font-style:normal;line-height:1.4;
 button{font:inherit;color:inherit;margin:0;min-height:44px;padding:8px 14px;background:var(--s);border:1px solid var(--b);border-radius:6px;cursor:pointer}
 .open{display:flex;align-items:center;gap:8px}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.panel{width:min(268px,calc(100vw - 32px));padding:16px;background:var(--s);border:1px solid var(--b);border-radius:12px}
+.panel{width:min(300px,calc(100vw - 32px));padding:16px;background:var(--s);border:1px solid var(--b);border-radius:12px}
 [hidden]{display:none!important}
 fieldset{border:0;margin:0 0 14px;padding:0;min-width:0}
 legend{padding:0;margin-bottom:6px;font-weight:600}
-.row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-label{position:relative;display:grid}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+label{position:relative;display:grid;flex:0 0 calc((100% - 12.1px)/3)}
 input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-label span{display:grid;place-items:center;min-height:44px;border:1px solid var(--b);border-radius:6px;text-align:center}
+label span{display:grid;place-items:center;min-height:44px;padding:0 4px;border:1px solid var(--b);border-radius:6px;text-align:center}
 input:checked+span{background:var(--a);color:var(--atmosphere-on-accent,#fff);border-color:var(--a)}
 input:focus-visible+span,button:focus-visible{outline:2px solid var(--f);outline-offset:2px}
 input:disabled{cursor:default}input:disabled+span,button:disabled{opacity:.5;cursor:default}
@@ -73,12 +73,12 @@ export function addControls(
 
   const blow = el('button', { type: 'button', className: 'gust', onclick: gust }, ['Send a gust']);
   const panel = el('div', { className: 'panel', id: 'panel', hidden: true }, [
-    row('Weather', false, [...scenes.map((s): [string, Partial<Wanted>] => [s.label, { scene: s.id }]), ['Off', { scene: null }]]),
+    row('Effect', false, [...scenes.map((s): [string, Partial<Wanted>] => [s.label, { scene: s.id }]), ['Off', { scene: null }]]),
     row('Amount', true, ['Light', 'Medium', 'Heavy'].map((text, amount) => [text, { amount }])),
     blow,
   ]);
   panel.setAttribute('role', 'group');
-  panel.setAttribute('aria-label', 'Weather on this site');
+  panel.setAttribute('aria-label', 'Effects on this page');
   const word = el('span');
   const open = el('button', { type: 'button', className: 'open' }, [icon(), word]);
   open.setAttribute('aria-controls', 'panel');
@@ -108,7 +108,7 @@ export function addControls(
         c.input.disabled = c.amount && !want.scene;
       }
       blow.disabled = !want.scene;
-      word.textContent = scenes.find((s) => s.id === want.scene)?.label ?? 'Weather off';
+      word.textContent = scenes.find((s) => s.id === want.scene)?.label ?? 'Effects off';
     },
   };
 }

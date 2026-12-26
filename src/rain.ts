@@ -1,8 +1,8 @@
 import { clamp, mix, smooth } from './math.js';
 import { CELL, type PageMap } from './page.js';
 import { blur, toCanvas } from './pixels.js';
-import type { Particle, Scene, SceneDefinition } from './scene.js';
-import { makeSky, type Sky, type SkyOptions } from './sky.js';
+import type { Particle, SceneDefinition } from './scene.js';
+import { makeSky, withSkies, type Sky, type SkyColours } from './sky.js';
 
 // Rain: fine, soft, slanted. Far drops are a faint veil, near ones are rare. One wind tilts all of them together.
 
@@ -57,7 +57,7 @@ interface Art {
   mask?: { page: PageMap; canvas: HTMLCanvasElement };
 }
 
-const define = (withSky: boolean): SceneDefinition<Drop, Art> => ({
+const define = (colours?: SkyColours): SceneDefinition<Drop, Art> => ({
   id: 'rain',
   label: 'Rain',
   quick: true,
@@ -70,7 +70,7 @@ const define = (withSky: boolean): SceneDefinition<Drop, Art> => ({
       streaks.push([streak(INKS[i], false, i === 2), streak(INKS[i], true, i === 2)]);
       await breathe();
     }
-    return { streaks, sky: withSky ? makeSky([204, 213, 221], '#fff3') : undefined };
+    return { streaks, sky: colours && makeSky(colours) };
   },
   make(u, _index, rnd) {
     const z = Math.pow(u, 1.9), near = smooth(0.95, 1, z), fall = (430 + 430 * z + 160 * near) * (0.92 + 0.16 * rnd());
@@ -118,7 +118,5 @@ const define = (withSky: boolean): SceneDefinition<Drop, Art> => ({
   },
 });
 
-const plain = /* @__PURE__ */ define(false), tinted = /* @__PURE__ */ define(true); // made once, so React sees the same scene on every render
-
-/** Fine, slanted rain. It suits dark pages. On white, text-led pages turn on `sky`. */
-export const rain = ({ sky = false }: SkyOptions = {}): Scene => (sky ? tinted : plain);
+/** Fine, slanted rain. On light pages it tints the background, unless you pass `background: false`. */
+export const rain = /* @__PURE__ */ withSkies(define, [[204, 213, 221], '#fff3'], [[178, 190, 208], '#fff0'], 'pale');

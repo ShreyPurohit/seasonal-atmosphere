@@ -1,6 +1,8 @@
 import { expect, test as base, type Page } from '@playwright/test';
 
 import type { AtmosphereHandle, start as Start } from '../src/index.js';
+import type { dandelion as Dandelion } from '../src/dandelion.js';
+import type { fireflies as Fireflies } from '../src/fireflies.js';
 import type { leaves as Leaves } from '../src/leaves.js';
 import type { petals as Petals } from '../src/petals.js';
 import type { rain as Rain } from '../src/rain.js';
@@ -9,6 +11,8 @@ import type { snow as Snow } from '../src/snow.js';
 declare global {
   interface Window {
     start: typeof Start;
+    dandelion: typeof Dandelion;
+    fireflies: typeof Fireflies;
     leaves: typeof Leaves;
     petals: typeof Petals;
     rain: typeof Rain;

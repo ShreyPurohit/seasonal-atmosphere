@@ -1,12 +1,12 @@
 # Seasonal Atmosphere
 
-Give your website a season, with a few lines of code.
+Give your website an atmosphere, with a few lines of code.
 
-Snow, blossom petals, autumn leaves or rain fall over the page as if they belong there. They keep clear of your words and change their shading over light and dark sections. Visitors can play with them, turn them down or switch them off.
+Snow, rain, blossom petals, autumn leaves, dandelion seeds or fireflies move over the page as if they belong there. They keep clear of your words and change their shading over light and dark sections. Visitors can play with them, turn them down or switch them off.
 
-**[Try all four scenes](https://shreypurohit.github.io/seasonal-atmosphere/)** in your browser.
+**[Try all six scenes](https://shreypurohit.github.io/seasonal-atmosphere/)** in your browser.
 
-![Four pages, one with each scene: snow on a dark page, petals on a white page, leaves on a white page and rain on a dark page](https://raw.githubusercontent.com/ShreyPurohit/seasonal-atmosphere/main/docs/scenes.jpg)
+![Six pages, one with each scene: petals, leaves and dandelion seeds on white pages, and snow, rain and fireflies on dark ones](https://raw.githubusercontent.com/ShreyPurohit/seasonal-atmosphere/main/docs/scenes.jpg)
 
 ```sh
 npm install seasonal-atmosphere
@@ -19,7 +19,9 @@ import { leaves } from 'seasonal-atmosphere/leaves';
 start(leaves());
 ```
 
-Run it once, in the browser. It needs a build tool such as Vite, webpack or Next.js. Your site includes only the scenes you import, and with one scene that adds 10 to 11 KB of compressed JavaScript.
+Run it once, in the browser. It needs a build tool such as Vite, webpack or Next.js. Your site includes only the scenes you import, and with one scene that adds 9 to 11 KB of compressed JavaScript.
+
+**On light pages, snow, rain and fireflies also tint your background.** Turn that off with [`background: false`](#background).
 
 To take it away again, keep what `start` returns:
 
@@ -58,14 +60,38 @@ Then place `<Season />` in your layout. It stays while visitors move between pag
 
 ## Scenes
 
-| Scene | Use it on | Good to know |
-| --- | --- | --- |
-| `petals()` | Any page | The safest choice for white pages |
-| `leaves()` | Any page | Warm colours compete with yellow buttons and black-and-white photos |
-| `snow()` | Dark pages and photos | On white pages use `snow({ sky: true })`, or the flakes look like water drops |
-| `rain()` | Dark pages | On white, text-led pages use `rain({ sky: true })`. Leave the sky off for galleries, shops, and warm or cream brands |
+These work on any page:
 
-`sky` lays a pale tint over light parts of the page: blue for snow, grey for rain. Text stays dark, and photos and dark sections keep their colours. It is off unless you ask for it.
+| Scene | What you see | Good to know |
+| --- | --- | --- |
+| `petals()` | Blossom petals, turning as they fall | The safest choice for white pages |
+| `leaves()` | Autumn leaves | Warm colours compete with yellow buttons and black-and-white photos |
+| `dandelion()` | A few seeds hanging from their parachutes | They rise when the air moves, so try a click |
+
+These look best on dark pages. On light ones they tint the background, so that they show up:
+
+| Scene | What you see | Good to know |
+| --- | --- | --- |
+| `snow()` | Soft flakes | `snow({ background: 'evening' })` shows the flakes best on white |
+| `rain()` | Fine, slanted rain | Turn the background off for galleries, shops, and warm or cream brands |
+| `fireflies()` | A few lights that glow and fade, and go dark in a gust | With the background off they only show on dark parts of a page |
+
+### Background
+
+> [!IMPORTANT]
+> **Snow, rain and fireflies change how a light background looks.** While they run, white and light areas turn blue, grey or lavender. To keep your own colour, use `snow({ background: false })`.
+
+| `background` | Snow | Rain | Fireflies |
+| --- | --- | --- | --- |
+| `true` (default) | Pale | Pale | Evening |
+| `'pale'` | Light blue | Light grey | Light lavender |
+| `'evening'` | Lavender | Blue-grey | Lavender |
+| `false` | Your own colour | Your own colour | Your own colour |
+
+- Your CSS is not changed. The tint is a layer over the page, so the browser's inspector still shows your own colours.
+- It goes when the scene stops, or when a visitor turns it off.
+- Dark sections and photos keep their colours. If your site has a light and a dark theme, only the light one is tinted.
+- Dark text stays readable, and the tint keeps away from text that is already faint.
 
 To let visitors choose, pass several scenes. The first one shows:
 
@@ -74,7 +100,7 @@ import { start } from 'seasonal-atmosphere';
 import { petals } from 'seasonal-atmosphere/petals';
 import { snow } from 'seasonal-atmosphere/snow';
 
-start([snow({ sky: true }), petals()]);
+start([snow(), petals()]);
 ```
 
 ## Options
@@ -91,6 +117,7 @@ start([snow({ sky: true }), petals()]);
 ## What it does to your page
 
 - It adds one element at the end of `<body>`. Its layers lie over your page, with a `z-index` from 39 to 45, and never make the page longer. Clicks pass through them, apart from its own button.
+- Snow, rain and fireflies tint light backgrounds, unless you turn that off. See [Background](#background).
 - It reads the position and colours of your content so that it can fade out near words, buttons and form fields. Nothing is sent anywhere.
 - There is one atmosphere per page. Calling `start` again replaces it.
 - Moving the pointer stirs the air, and a click or tap on an empty spot sends a puff.
@@ -104,7 +131,7 @@ start([snow({ sky: true }), petals()]);
 - Visitors whose device asks for reduced motion see nothing unless they turn it on.
 - The visitor button works with a keyboard, and `Escape` closes its panel.
 - The button sits in the bottom right corner. If your footer has text or links there, leave about 70 px of space below them.
-- The falling pieces are hidden from screen readers. It has not been tested with one yet.
+- The moving pieces are hidden from screen readers. It has not been tested with one yet.
 - If you set `controls: false`, give visitors your own way to stop it.
 
 ## Matching your site
@@ -119,7 +146,7 @@ To match the button to your site, set any of these CSS variables: `--atmosphere-
 
 ## Browsers
 
-Tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in Next.js 16. All four scenes were also checked by hand in Chrome on an Android phone. Not yet tested on an iPhone, or in Safari or Edge themselves. In a browser that lacks something it needs, it shows nothing.
+Tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in Next.js 16. Snow, petals, leaves and rain were also checked by hand in Chrome on an Android phone. Not yet tested on an iPhone, or in Safari or Edge themselves. In a browser that lacks something it needs, it shows nothing.
 
 ## Working on it
 
