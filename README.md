@@ -146,7 +146,7 @@ To match the button to your site, set any of these CSS variables: `--atmosphere-
 
 ## Browsers
 
-Tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in Next.js 16. Snow, petals, leaves and rain were also checked by hand in Chrome on an Android phone. Not yet tested on an iPhone, or in Safari or Edge themselves. In a browser that lacks something it needs, it shows nothing.
+Tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in Next.js 16. All six scenes were also checked by hand in Chrome on an Android phone. Not yet tested on an iPhone, or in Safari or Edge themselves. In a browser that lacks something it needs, it shows nothing.
 
 ## Working on it
 
