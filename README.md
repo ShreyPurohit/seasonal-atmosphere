@@ -4,6 +4,8 @@ Give your website a season, with a few lines of code.
 
 Snow, blossom petals, autumn leaves or rain fall over the page as if they belong there. They keep clear of your words and change their shading over light and dark sections. Visitors can play with them, turn them down or switch them off.
 
+**[Try all four scenes](https://shreypurohit.github.io/seasonal-atmosphere/)** in your browser.
+
 ![Four pages, one with each scene: snow on a dark page, petals on a white page, leaves on a white page and rain on a dark page](https://raw.githubusercontent.com/ShreyPurohit/seasonal-atmosphere/main/docs/scenes.jpg)
 
 ```sh

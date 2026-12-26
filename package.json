@@ -17,7 +17,7 @@
     "react",
     "nextjs"
   ],
-  "homepage": "https://github.com/ShreyPurohit/seasonal-atmosphere#readme",
+  "homepage": "https://shreypurohit.github.io/seasonal-atmosphere/",
   "bugs": {
     "url": "https://github.com/ShreyPurohit/seasonal-atmosphere/issues"
   },
@@ -63,6 +63,7 @@
     "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
     "build": "npm run clean && tsc",
     "demo": "node demo/serve.mjs",
+    "site": "npm run build && node demo/site.mjs",
     "test": "npm run build && node test/bundle.mjs && playwright test"
   },
   "peerDependencies": {
