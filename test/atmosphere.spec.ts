@@ -1,0 +1,398 @@
+import { expect } from '@playwright/test';
+import { begin, hosts, html, ink, load, nothingLeft, showing, test } from './helpers.js';
+
+test('shows leaves, then fades out and leaves nothing behind', async ({ page }) => {
+  const before = await html(page);
+  expect(await page.evaluate(() => window.left())).toEqual([]);
+  await begin(page);
+  await showing(page);
+  expect((await page.evaluate(() => window.left())).length).toBeGreaterThan(8); // the recorder does see it running
+  const took = await page.evaluate(async () => { const t = performance.now(); await window.weather.stop(); return performance.now() - t; });
+  expect(took).toBeGreaterThan(100); // it faded; it did not vanish
+  await nothingLeft(page);
+  expect(await html(page)).toBe(before);
+});
+
+test('keeps clear of the words', async ({ page }) => {
+  await begin(page, { amount: 'heavy' });
+  await showing(page);
+  for (let i = 0; i < 8; i++) {
+    expect((await ink(page)).words).toBeLessThan(26); // a tenth, for a leaf that is just leaving
+    await page.waitForTimeout(150);
+  }
+});
+
+test('removes itself before stop returns when asked not to fade', async ({ page }) => {
+  await begin(page);
+  await showing(page);
+  expect(await page.evaluate(() => { void window.weather.stop({ fade: false }); return [document.querySelectorAll('[data-seasonal-atmosphere]').length, ...window.left()]; })).toEqual([0]);
+});
+
+test('can start again and again', async ({ page }) => {
+  for (let i = 0; i < 3; i++) {
+    await begin(page);
+    await showing(page);
+    await page.evaluate(() => window.weather.stop({ fade: false }));
+    await nothingLeft(page);
+  }
+});
+
+test('can be stopped while it is still painting', async ({ page }) => {
+  await page.evaluate(async () => {
+    for (const wait of [0, 5, 30, 60]) {
+      const w = window.start(window.leaves());
+      await new Promise((r) => setTimeout(r, wait));
+      await w.stop();
+    }
+  });
+  await nothingLeft(page);
+  await page.waitForTimeout(500);
+  await nothingLeft(page); // and it does not come back
+});
+
+test('stopping leaves no timer behind, at any moment of the painting', async ({ page }) => {
+  const kept = await page.evaluate(async () => {
+    const found: string[] = [];
+    for (let ms = 0; ms < 60; ms += 2) {
+      const weather = window.start([window.leaves(), window.snow({ sky: true })]);
+      const until = performance.now() + ms;
+      while (performance.now() < until) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+      void weather.stop({ fade: false });
+      found.push(...window.left()); // in the same breath, before any timer can run out by itself
+    }
+    return found;
+  });
+  expect(kept).toEqual([]);
+});
+
+test('starting twice replaces the first', async ({ page }) => {
+  await begin(page);
+  await showing(page);
+  await begin(page);
+  await expect(hosts(page)).toHaveCount(1, { timeout: 5000 });
+  await showing(page);
+  await page.evaluate(() => Promise.all([window.weather.stop(), window.weather.stop()])); // stopping twice is harmless too
+  await nothingLeft(page);
+});
+
+test('stops at once in a hidden tab, or when the tab is hidden during the fade', async ({ page }) => {
+  const hide = (hidden: boolean) => page.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: h });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await begin(page);
+  await showing(page);
+  await hide(true);
+  expect(await page.evaluate(() => window.left())).not.toContain('requestAnimationFrame'); // paused while unseen
+  await page.evaluate(() => window.weather.stop());
+  await nothingLeft(page);
+  await hide(false);
+  await begin(page);
+  await showing(page);
+  await page.evaluate(() => { void window.weather.stop(); });
+  await hide(true);
+  await nothingLeft(page);
+});
+
+test('respects reduced motion until the visitor turns it on', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await begin(page);
+  await page.waitForTimeout(400);
+  expect((await ink(page)).all).toBe(-1);
+  await page.getByRole('button', { name: 'Weather off' }).click();
+  await page.getByRole('radio', { name: 'Leaves' }).check({ force: true });
+  await showing(page);
+  await page.evaluate(() => window.weather.stop()); // with the panel open
+  await nothingLeft(page);
+});
+
+test('Escape closes the panel after a mouse click too', async ({ page }) => {
+  await begin(page);
+  const open = page.getByRole('button', { name: 'Leaves' });
+  await open.click(); // in Safari a click does not focus a button
+  await expect(open).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(open).toHaveAttribute('aria-expanded', 'false');
+  await expect(open).toBeFocused();
+});
+
+test('visitor choices work by keyboard and are remembered', async ({ page }) => {
+  await begin(page);
+  await showing(page);
+  const open = page.getByRole('button', { name: 'Leaves' });
+  await open.focus();
+  await page.keyboard.press('Enter');
+  await expect(open).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('radio', { name: 'Leaves' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => (await ink(page)).all).toBe(-1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Weather off' })).toBeFocused();
+  await load(page);
+  await begin(page);
+  await expect(page.getByRole('button', { name: 'Weather off' })).toBeVisible();
+  await page.evaluate(() => window.weather.stop());
+  await begin(page, { controls: false }); // nobody could turn it back on, so the old choice does not count
+  await showing(page);
+  await expect(page.getByRole('button')).toHaveCount(0);
+});
+
+test('survives blocked or damaged storage', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('seasonal-atmosphere', '{"scene":"gone","amount":"length"}'));
+  await begin(page);
+  await showing(page);
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } });
+    return window.weather.stop();
+  });
+  await begin(page);
+  await showing(page);
+});
+
+test('waits for the page body', async ({ page }) => {
+  await page.evaluate(() => {
+    const body = document.body;
+    body.remove();
+    window.weather = window.start(window.leaves());
+    document.documentElement.append(body);
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+  });
+  await showing(page);
+  await page.evaluate(() => window.weather.stop());
+  await nothingLeft(page);
+});
+
+test('works under strict security rules, and site styles do not leak in', async ({ page }) => {
+  await page.route('**/test/page.html', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "style-src 'self'; require-trusted-types-for 'script'" } });
+  });
+  await load(page);
+  await begin(page);
+  await showing(page);
+  const button = page.getByRole('button', { name: 'Leaves' });
+  expect(await button.evaluate((b) => { const s = getComputedStyle(b); return [s.borderTopWidth, s.minHeight, getComputedStyle(b.parentElement!).position]; })).toEqual(['1px', '44px', 'fixed']);
+});
+
+test('thins out on a slow device, but not on a 30 Hz screen', async ({ page }) => {
+  // Stands in for the browser's clock: every frame claims to have taken `ms`, however fast it really ran.
+  const drawnAfter = (ms: number) => page.evaluate(async (ms) => {
+    const real = window.requestAnimationFrame, draw = CanvasRenderingContext2D.prototype.translate;
+    let now = performance.now(), frames = 0, drawn = 0;
+    window.requestAnimationFrame = (f) => real(() => { frames++; drawn = 0; f((now += ms)); });
+    CanvasRenderingContext2D.prototype.translate = function (...a: [number, number]) { drawn++; return draw.apply(this, a); };
+    const weather = window.start(window.leaves(), { amount: 'heavy' });
+    const until = async (n: number) => { while (frames < n) await new Promise((r) => setTimeout(r, 20)); };
+    let early = 0, late = 0; // the most leaves drawn in one frame, early on and later
+    await until(65);
+    for (let i = 0; i < 10; i++) { early = Math.max(early, drawn); await until(66 + i); }
+    await until(420);
+    for (let i = 0; i < 20; i++) { late = Math.max(late, drawn); await until(421 + i); }
+    await weather.stop({ fade: false });
+    window.requestAnimationFrame = real;
+    CanvasRenderingContext2D.prototype.translate = draw;
+    return late / early;
+  }, ms);
+  expect(await drawnAfter(33.4)).toBeGreaterThan(0.75);
+  expect(await drawnAfter(60)).toBeLessThan(0.65);
+});
+
+test('shows nothing in a browser that lacks a feature', async ({ page }) => {
+  await page.evaluate(() => { (Element.prototype as any).attachShadow = undefined; });
+  await begin(page);
+  await nothingLeft(page);
+  await page.evaluate(() => window.weather.stop());
+});
+
+for (const [name, sky] of [['snow', false], ['snow', true], ['petals', false], ['rain', false], ['rain', true]] as const) {
+  test(`${name}${sky ? ' with a sky' : ''}: keeps clear of the words, stops, and starts again`, async ({ page }) => {
+    const before = await html(page);
+    const go = () => page.evaluate(([n, s]) => { window.weather = window.start(window[n]({ sky: s }), { amount: 'heavy' }); }, [name, sky] as const);
+    await go();
+    await showing(page);
+    await expect(hosts(page).locator('.sky')).toHaveCount(sky ? 1 : 0); // the page keeps its colours unless the owner asks
+    // Averaged over a few seconds, because now and then a fading flake passes. Without the avoidance snow covers about 2%.
+    // Rain is so thin that it covers little anyway, but its mask should leave nothing at all.
+    let average = 0;
+    for (let i = 0; i < 12; i++) {
+      average += (await ink(page)).average / 12;
+      await page.waitForTimeout(200);
+    }
+    expect(average).toBeLessThan({ snow: 0.3, petals: 0.1, rain: 0.01 }[name]);
+    await page.evaluate(() => window.weather.stop());
+    await nothingLeft(page);
+    expect(await html(page)).toBe(before);
+    await go();
+    await showing(page);
+    await expect(hosts(page).locator('.sky')).toHaveCount(sky ? 1 : 0);
+    await page.evaluate(() => window.weather.stop({ fade: false }));
+    await nothingLeft(page);
+  });
+}
+
+test('visitors can switch between four scenes, and the sky goes with its scene', async ({ page }) => {
+  await page.evaluate(() => {
+    window.weather = window.start([window.snow({ sky: true }), window.petals(), window.leaves(), window.rain()]);
+  });
+  await showing(page);
+  const sky = hosts(page).locator('.sky');
+  await expect(hosts(page).locator('canvas:not([aria-hidden=true])')).toHaveCount(0); // decoration, to a screen reader
+  await expect(sky).toBeVisible();
+  await page.getByRole('button', { name: 'Snow' }).click();
+  for (const next of ['Petals', 'Leaves', 'Rain', 'Snow']) {
+    await page.getByRole('radio', { name: next }).check({ force: true });
+    await expect(page.getByRole('button', { name: next })).toBeVisible();
+    await expect(sky).toBeVisible({ visible: next === 'Snow', timeout: 10_000 });
+    await showing(page);
+  }
+  await page.evaluate(() => window.weather.stop());
+  await nothingLeft(page);
+});
+
+test('the sky tints white paper, and leaves dark letters and pictures alone', async ({ page }) => {
+  await page.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 120, height: 120 });
+    c.style.cssText = 'position:absolute;left:700px;top:60px';
+    const box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:700px;top:260px;width:120px;height:120px;background:#111';
+    const button = Object.assign(document.createElement('button'), { textContent: 'A plain button' });
+    button.style.cssText = 'position:absolute;left:900px;top:260px;width:200px;height:120px;border:0;background:none;color:#222';
+    const add = (tag: string, css: string, text = '') => {
+      const e = Object.assign(document.createElement(tag), { textContent: text });
+      e.style.cssText = `position:absolute;box-sizing:border-box;margin:0;${css}`;
+      document.body.append(e);
+      return e;
+    };
+    add('div', 'left:900px;top:420px;width:200px;height:40px;padding:8px;background:#0b1c24;color:#b7c8d0', 'Grey words on a dark box');
+    add('p', 'left:900px;top:560px;width:200px;color:#888', 'Weak grey words on white');
+    (add('input', 'left:700px;top:440px') as HTMLInputElement).type = 'checkbox';
+    document.body.append(c, box, button);
+  });
+  /** The most common colour in a square of the page as it is shown. */
+  const colour = async (x: number, y: number) => {
+    const png = (await page.screenshot({ clip: { x, y, width: 40, height: 40 } })).toString('base64');
+    return page.evaluate(async (data) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const g = Object.assign(document.createElement('canvas'), { width: 40, height: 40 }).getContext('2d')!;
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, 40, 40).data, seen = new Map<string, number>();
+      for (let i = 0; i < d.length; i += 4) {
+        const key = `${d[i]},${d[i + 1]},${d[i + 2]}`;
+        seen.set(key, (seen.get(key) ?? 0) + 1);
+      }
+      return [...seen].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+    }, png);
+  };
+  await page.evaluate(() => { window.weather = window.start(window.snow({ sky: true }), { amount: 'light' }); });
+  await showing(page);
+  await page.waitForTimeout(3000); // fully arrived
+  const [r, g, b] = await colour(1000, 60);
+  expect(r).toBeLessThan(240);
+  expect(b).toBeGreaterThan(g);
+  expect(g).toBeGreaterThan(r);
+  expect(await colour(740, 100)).toEqual([255, 255, 255]);
+  expect(Math.max(...(await colour(740, 300)))).toBeLessThanOrEqual(17);
+  expect((await colour(910, 265))[0]).toBeLessThan(240); // no white glow around readable buttons
+  expect((await colour(930, 462))[0]).toBeLessThan(240); // nor around readable words on a dark box
+  expect((await colour(718, 430))[0]).toBeLessThan(240); // nor around a tick box
+  expect((await colour(930, 550))[0]).toBeGreaterThan(245); // but weak words keep their white paper
+  await page.evaluate(() => window.weather.stop());
+  expect(await colour(1000, 60)).toEqual([255, 255, 255]);
+});
+
+test('gets along with a page that watches its own size', async ({ page }) => {
+  await begin(page);
+  await showing(page);
+  await page.evaluate(async () => { // like a sticky header that tells the page how tall it is
+    const bar = document.body.appendChild(document.createElement('header'));
+    const seen = new ResizeObserver(() => { document.body.style.minHeight = `${3000 + bar.offsetHeight * 3}px`; });
+    seen.observe(bar);
+    for (let i = 1; i < 8; i++) {
+      bar.style.height = `${i * 20}px`;
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    seen.disconnect();
+  }); // Safari's engine used to report "ResizeObserver loop…", and any page error fails these tests
+});
+
+for (const how of ['opens', 'grows'] as const) test(`keeps clear of words that move when something above them ${how}`, async ({ page }) => {
+  await page.evaluate(() => {
+    const more = document.createElement('details');
+    more.innerHTML = '<summary>More</summary><div style="height:260px"></div>';
+    document.getElementById('words')!.before(more);
+  });
+  await begin(page, { amount: 'heavy' });
+  await showing(page);
+  await page.waitForTimeout(500);
+  await page.evaluate((opens) => { // no new content, no scrolling
+    if (opens) document.querySelector('details')!.open = true; // the page is tall enough already, so its height stays the same
+    else document.body.style.paddingTop = '280px';
+  }, how === 'opens');
+  await page.waitForTimeout(1800);
+  let average = 0;
+  for (let i = 0; i < 12; i++) {
+    average += (await ink(page)).average / 12;
+    await page.waitForTimeout(200);
+  }
+  expect(average).toBeLessThan(0.1);
+});
+
+test('keeps clear of new words when a single-page site changes page', async ({ page }) => {
+  await page.evaluate(() => {
+    const p = document.getElementById('words')!;
+    p.style.cssText = 'position:absolute;margin:0;left:60px;top:200px';
+  });
+  await begin(page, { amount: 'heavy' });
+  await showing(page);
+  await page.evaluate(() => { // the height of the page stays the same, and nothing scrolls
+    const old = document.getElementById('words')!, next = old.cloneNode(true) as HTMLElement;
+    next.style.left = '700px';
+    old.replaceWith(next);
+  });
+  await page.waitForTimeout(1200);
+  let average = 0;
+  for (let i = 0; i < 12; i++) {
+    average += (await ink(page)).average / 12;
+    await page.waitForTimeout(200);
+  }
+  expect(average).toBeLessThan(0.1);
+});
+
+for (const [today, from, to, shown] of [
+  ['2026-09-22T00:05:00', '09-22', '11-30', true],
+  ['2026-11-30T23:55:00', '09-22', '11-30', true],
+  ['2026-12-01T00:05:00', '09-22', '11-30', false],
+  ['2027-01-15T12:00:00', '12-01', '02-29', true], // over the new year, to the end of February in any year
+  ['2027-03-01T12:00:00', '12-01', '02-29', false],
+  ['2026-12-20T12:00:00', '12-01', undefined, true],
+  ['2026-12-20T12:00:00', undefined, '02-28', false],
+  ['2026-10-01T12:00:00', '22-09', '11-30', false], // a mistake shows nothing, and says so
+] as const) {
+  test(`dates: ${today.slice(5, 10)} is ${shown ? 'inside' : 'outside'} ${from} to ${to}`, async ({ browser }) => {
+    test.skip(test.info().project.name !== 'chromium', 'plain date arithmetic, the same everywhere');
+    // Fourteen hours ahead of UTC, so a date read in UTC would be the day before.
+    const page = await browser.newPage({ timezoneId: 'Pacific/Kiritimati' });
+    const warnings: string[] = [];
+    page.on('console', (m) => { if (m.type() === 'warning') warnings.push(m.text()); });
+    await page.clock.setFixedTime(new Date(`${today}+14:00`));
+    await load(page);
+    await begin(page, { from, to });
+    await expect(hosts(page)).toHaveCount(shown ? 1 : 0);
+    expect(warnings.filter((w) => w.includes('seasonal-atmosphere')).length).toBe(from === '22-09' ? 1 : 0);
+    await page.evaluate(() => window.weather.stop()); // harmless when there is nothing
+    await page.close();
+  });
+}
+
+test('outside its dates it adds nothing at all, and ends what was running', async ({ page }) => {
+  await page.evaluate(() => { // a July day; Playwright's own clock would also replace the timers we count
+    const Real = Date;
+    window.Date = class extends Real { constructor() { super(2026, 6, 1, 12); } } as DateConstructor;
+  });
+  await begin(page);
+  await showing(page);
+  await begin(page, { from: '09-22', to: '11-30' });
+  await nothingLeft(page);
+});

@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seasonal Atmosphere: snow, petals, leaves and rain for your website</title>
+<meta name="description" content="A small package that lets snow, blossom petals, autumn leaves or rain fall over a website while keeping clear of its words.">
+<style>
+  :root {
+    --paper: #fbfcfd; --ink: #14252d; --soft: #465862; --line: #c3cdd2; --accent: #1c4a63; --on-accent: #fff; --track: #e6ebee;
+    --snow: #3d74a3; --petals: #c4467a; --leaves: #b8561d; --rain: #56707f;
+    --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --code: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
+    --atmosphere-text: var(--ink); --atmosphere-surface: var(--paper); --atmosphere-border: var(--soft);
+    --atmosphere-accent: var(--accent); --atmosphere-on-accent: var(--on-accent); --atmosphere-focus: var(--accent);
+    color-scheme: light;
+  }
+  :root[data-theme=dark] {
+    --paper: #10252f; --ink: #eef4f6; --soft: #b4c4cb; --line: #3d5561; --accent: #a9d3ea; --on-accent: #10252f; --track: #1c3642;
+    --snow: #a5d0f0; --petals: #f4a3c1; --leaves: #eb9552; --rain: #9fb9c7;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 system-ui, sans-serif }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 56px) }
+  h1, h2 { font-family: var(--display); font-weight: 500; line-height: 1.12; text-wrap: balance; margin: 0 }
+  h1 { font-size: clamp(1.85rem, 4.4vw, 3.3rem); letter-spacing: -.01em }
+  h2 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); margin-bottom: 1rem }
+  p { margin: 0 0 1em; max-width: 62ch }
+  code, pre { font-family: var(--code); font-size: .9em }
+  a { color: inherit }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+  .away { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 29rem); gap: 28px clamp(40px, 7vw, 104px); align-items: start; padding-top: clamp(28px, 9vh, 88px); padding-bottom: clamp(56px, 12vh, 120px) }
+  .hero h1 { max-width: 13em }
+  .lead { margin: 14px 0 0; color: var(--soft); max-width: 44ch }
+  .code { grid-column: 2; grid-row: 1 / span 2; min-width: 0 }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0 }
+
+  /* The year, with one line for each scene. Choosing a line starts that scene. */
+  .year { max-width: 33rem }
+  .months, .scene { display: grid; grid-template-columns: 5.2rem 1fr; align-items: center }
+  .months span { grid-column: 2; display: grid; grid-template-columns: repeat(12, 1fr); text-align: center; color: var(--soft); font-size: 13px }
+  .scene { position: relative; min-height: 44px; padding: 0 10px 0 0; border-top: 1px solid var(--line); cursor: pointer }
+  .scene:last-of-type { border-bottom: 1px solid var(--line) }
+  .scene b { font-weight: 500; padding-left: 10px }
+  .bar { position: relative; height: 12px; border-radius: 6px; background: var(--track); overflow: hidden }
+  .bar i { position: absolute; top: 0; bottom: 0; background: var(--c); opacity: .55 }
+  .scene:hover .bar i { opacity: .8 }
+  .scene:has(:checked) b { font-weight: 700 }
+  .scene:has(:checked) .bar i { opacity: 1 }
+  .scene:has(:checked)::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--c) }
+  .scene:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px }
+  .months { padding-right: 10px }
+  .tone { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px }
+  .tone legend { float: left; margin-right: 12px; padding: 0 }
+  .pick { display: inline-flex }
+  .pick span { white-space: nowrap; min-height: 44px; display: grid; place-items: center; padding: 0 16px; border: 1px solid var(--soft); border-radius: 6px; cursor: pointer }
+  .pick :checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent) }
+  .pick :focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px }
+  .calm { display: none; border-left: 4px solid var(--accent); padding-left: 12px; margin: 14px 0 0 }
+  @media (prefers-reduced-motion: reduce) { .calm { display: block } }
+
+  .panel { background: #0b1c24; color: #e4eef2; border: 1px solid #37505c; border-radius: 10px; overflow: hidden }
+  .panel :focus-visible { outline-color: #a9d3ea; outline-offset: -3px }
+  .tabs { display: flex; border-bottom: 1px solid #37505c }
+  .tabs span { display: grid; place-items: center; min-height: 44px; padding: 0 16px; cursor: pointer; color: #b7c8d0; border-bottom: 3px solid transparent }
+  .tabs :checked + span { color: #fff; border-color: #a9d3ea }
+  .tabs :focus-visible + span { outline: 2px solid #a9d3ea; outline-offset: -4px }
+  pre { margin: 0; padding: 14px 16px; overflow-x: auto; line-height: 1.55; font-size: 13px; tab-size: 2 }
+  .install { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #37505c }
+  .install pre { flex: 1; min-width: 0 }
+  .panel button { flex: none; min-height: 44px; min-width: 76px; padding: 0 14px; font: inherit; font-size: 15px; color: #fff; background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+  #code { min-height: 16.1em }
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-left: 16px; border-top: 1px solid #37505c; font-size: 15px; color: #b7c8d0 }
+  .foot p { margin: 8px 0 }
+  .note { font-size: 15px; color: var(--soft); margin: 10px 0 0 }
+
+  section { padding: clamp(48px, 9vh, 96px) 0 }
+  .band { background: #10252f; color: #eef4f6 }
+  .band p { color: #c6d4da }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px clamp(40px, 8vw, 120px) }
+  .scroll { overflow-x: auto }
+  table { border-collapse: collapse; width: 100%; max-width: 60rem }
+  th, td { text-align: left; vertical-align: top; padding: 11px 20px 11px 0; border-bottom: 1px solid var(--line) }
+  thead th { font-weight: 600; color: var(--soft) }
+  tbody th { font-weight: 600; white-space: nowrap }
+  .do { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 10px }
+  .do button { min-height: 44px; padding: 0 16px; font: inherit; color: inherit; background: none; border: 1px solid var(--soft); border-radius: 6px; cursor: pointer }
+  li { max-width: 62ch; margin-bottom: .5em }
+  ul { padding-left: 1.2em; margin: 0 }
+  footer { padding: 0 0 120px }
+
+  @media (max-width: 900px) {
+    .hero, .two { grid-template-columns: minmax(0, 1fr) }
+    .code { grid-column: 1; grid-row: auto }
+    .hero { padding-top: 72px; gap: 18px } /* open sky for the scene to fall through */
+    #code { min-height: 0 }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere }
+  }
+  @media (max-width: 640px) {
+    .cards thead { display: none }
+    .cards tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line) }
+    .cards th, .cards td { display: block; border: 0; padding: 0 0 2px }
+    .cards td[data-name]::before { content: attr(data-name) ": "; color: var(--soft) }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "seasonal-atmosphere": "../dist/index.js",
+  "seasonal-atmosphere/snow": "../dist/snow.js",
+  "seasonal-atmosphere/petals": "../dist/petals.js",
+  "seasonal-atmosphere/leaves": "../dist/leaves.js",
+  "seasonal-atmosphere/rain": "../dist/rain.js"
+} }
+</script>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <h1>Snow, petals, leaves and rain for your website</h1>
+      <p class="lead">They fall over the whole page but keep clear of your words, and visitors can switch them off.</p>
+      <p class="calm">Your device asks for less motion, so nothing falls until you turn it on with the button in the bottom corner. Your visitors get the same choice.</p>
+    </div>
+
+    <div class="code">
+      <div class="panel">
+        <div class="install"><pre id="install" tabindex="0" aria-label="Install command">npm install seasonal-atmosphere</pre><button type="button" data-copy="install">Copy<span class="away"> install command</span></button></div>
+        <fieldset class="tabs">
+          <legend class="away">Show the code for</legend>
+          <label><input class="away" type="radio" name="kind" value="js" checked><span>JavaScript</span></label>
+          <label><input class="away" type="radio" name="kind" value="react"><span>React</span></label>
+          <label><input class="away" type="radio" name="kind" value="next"><span>Next.js</span></label>
+        </fieldset>
+        <pre id="code" tabindex="0" aria-label="Code for the scene on this page">import { start } from 'seasonal-atmosphere';
+import { leaves } from 'seasonal-atmosphere/leaves';
+
+start(leaves(), {
+  from: '09-22',
+  to: '11-30',
+});</pre>
+        <div class="foot"><p id="where">Run it once, in the browser.</p><button type="button" data-copy="code">Copy<span class="away"> code</span></button></div>
+      </div>
+      <p class="away" id="copied" role="status"></p>
+    </div>
+
+    <div class="year">
+      <fieldset>
+        <legend class="away">Scene</legend>
+        <div class="months" aria-hidden="true"><span><i>J</i><i>F</i><i>M</i><i>A</i><i>M</i><i>J</i><i>J</i><i>A</i><i>S</i><i>O</i><i>N</i><i>D</i></span></div>
+        <label class="scene" style="--c:var(--snow)"><input class="away" type="radio" name="scene" value="snow"><b>Snow</b><span class="bar"><i style="left:0;width:16.2%"></i><i style="left:91.5%;right:0"></i></span><span class="away">, 1 December to 28 February</span></label>
+        <label class="scene" style="--c:var(--petals)"><input class="away" type="radio" name="scene" value="petals"><b>Petals</b><span class="bar"><i style="left:21.4%;width:14.2%"></i></span><span class="away">, 20 March to 10 May</span></label>
+        <label class="scene" style="--c:var(--rain)"><input class="away" type="radio" name="scene" value="rain"><b>Rain</b><span class="bar"><i style="left:41.4%;width:25.2%"></i></span><span class="away">, 1 June to 31 August</span></label>
+        <label class="scene" style="--c:var(--leaves)"><input class="away" type="radio" name="scene" value="leaves" checked><b>Leaves</b><span class="bar"><i style="left:72.3%;width:19.2%"></i></span><span class="away">, 22 September to 30 November</span></label>
+      </fieldset>
+      <p class="note">Example dates for the north. This page ignores them, so you can try every scene.</p>
+      <fieldset class="tone">
+        <legend>Try it on a</legend>
+        <label class="pick"><input class="away" type="radio" name="tone" value="light" checked><span>White page</span></label>
+        <label class="pick"><input class="away" type="radio" name="tone" value="dark"><span>Dark page</span></label>
+      </fieldset>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <h2>Which scene suits your page</h2>
+      <table class="cards">
+        <thead><tr><th scope="col">Scene</th><th scope="col">Use it on</th><th scope="col">Good to know</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Petals</th><td data-name="Use it on">Any page</td><td>The safest choice for a white page.</td></tr>
+          <tr><th scope="row">Leaves</th><td data-name="Use it on">Any page</td><td>Their warm colours compete with yellow buttons and black-and-white photos.</td></tr>
+          <tr><th scope="row">Snow</th><td data-name="Use it on">Dark pages and photos</td><td>On a white page, add <code>sky: true</code>. Without it, flakes look like water drops.</td></tr>
+          <tr><th scope="row">Rain</th><td data-name="Use it on">Dark pages</td><td>On a white page of text, add <code>sky: true</code>. Leave it off for galleries, shops and cream backgrounds.</td></tr>
+        </tbody>
+      </table>
+      <p class="note"><code>sky</code> tints the light parts of a page, blue for snow and grey for rain. Photos and dark sections keep their colours.</p>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap two">
+      <div>
+        <h2>It reads the page underneath</h2>
+        <p>Snow, petals and leaves change their shading over a dark section like this one, and rain changes its ink. Everything fades out before it reaches a paragraph, a button or a form field.</p>
+      </div>
+      <div>
+        <h2>Visitors can play with it, or stop it</h2>
+        <p>Sweep the pointer to stir the air, or click an empty spot. The button in the corner changes the amount, sends a gust, and turns everything off.</p>
+        <p>Anyone whose device asks for less motion sees nothing until they turn it on.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Options</h2>
+      <table class="cards">
+        <thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>amount</code></th><td data-name="Default"><code>'medium'</code></td><td><code>'light'</code>, <code>'medium'</code> or <code>'heavy'</code></td></tr>
+          <tr><th scope="row"><code>from</code>, <code>to</code></th><td data-name="Default">All year</td><td>First and last day to show it, as month and day. It repeats every year and can run over the new year.</td></tr>
+          <tr><th scope="row"><code>controls</code></th><td data-name="Default"><code>true</code></td><td>The visitor button. If you turn it off, give visitors another way to stop the scene.</td></tr>
+          <tr><th scope="row"><code>remember</code></th><td data-name="Default"><code>true</code></td><td>Keeps the visitor’s choice in their own browser.</td></tr>
+        </tbody>
+      </table>
+      <p class="note">In React they are props with the same names.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap two">
+      <div>
+        <h2>Take it off again</h2>
+        <p>Stopping removes everything the package added to the page. Try it here.</p>
+        <div class="do">
+          <button type="button" id="stop">Stop with a fade</button>
+          <button type="button" id="now">Remove at once</button>
+          <button type="button" id="again">Start again</button>
+        </div>
+        <p id="state" role="status"></p>
+      </div>
+      <div class="panel" style="align-self:start"><pre id="stopping" tabindex="0" aria-label="Code for stopping">import { start } from 'seasonal-atmosphere';
+import { leaves } from 'seasonal-atmosphere/leaves';
+
+const weather = start(leaves());
+
+// Call this when you want it gone:
+function stopWeather() {
+  return weather.stop();
+}</pre></div>
+    </div>
+  </section>
+
+  <footer class="wrap">
+    <h2>What to know first</h2>
+    <ul>
+      <li>It adds 10 to 11 KB to your site, compressed, with one scene.</li>
+      <li>It covers the whole page. It cannot run inside one section.</li>
+      <li>It is tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in Next.js 16. All four scenes were also checked by hand in Chrome on an Android phone. It has not been tested on an iPhone, in Safari or Edge themselves, or with a screen reader yet.</li>
+    </ul>
+  </footer>
+</main>
+
+<script type="module">
+  import { start } from 'seasonal-atmosphere';
+  import { leaves } from 'seasonal-atmosphere/leaves';
+  import { petals } from 'seasonal-atmosphere/petals';
+  import { rain } from 'seasonal-atmosphere/rain';
+  import { snow } from 'seasonal-atmosphere/snow';
+
+  const scenes = {
+    snow: { make: snow, from: '12-01', to: '02-28', tone: 'dark', sky: true },
+    petals: { make: petals, from: '03-20', to: '05-10', tone: 'light' },
+    rain: { make: rain, from: '06-01', to: '08-31', tone: 'dark', sky: true },
+    leaves: { make: leaves, from: '09-22', to: '11-30', tone: 'light' },
+  };
+  const $ = (id) => document.getElementById(id);
+  const chosen = (name) => document.querySelector(`input[name=${name}]:checked`).value;
+  const choose = (name, value) => { document.querySelector(`input[name=${name}][value=${value}]`).checked = true; };
+  let weather, running;
+
+  function code(kind, name, sky) {
+    const { from, to } = scenes[name], call = `${name}(${sky ? '{ sky: true }' : ''})`;
+    const scene = `import { ${name} } from 'seasonal-atmosphere/${name}';`;
+    if (kind === 'js') return `import { start } from 'seasonal-atmosphere';\n${scene}\n\nstart(${call}, {\n  from: '${from}',\n  to: '${to}',\n});`;
+    return `${kind === 'next' ? "'use client';\n" : ''}import { Atmosphere } from 'seasonal-atmosphere/react';\n${scene}\n\nexport const Season = () => (\n  <Atmosphere\n    scene={${call}}\n    from="${from}"\n    to="${to}"\n  />\n);`;
+  }
+  const where = {
+    js: 'Run it once, in the browser.',
+    react: 'Render <Season /> once, anywhere.',
+    next: 'Save as app/season.tsx. Put <Season /> in your layout.',
+  };
+
+  function update(again) {
+    const name = chosen('scene'), tone = chosen('tone'), kind = chosen('kind');
+    const sky = Boolean(scenes[name].sky && tone === 'light'), now = `${name} ${sky}`;
+    document.documentElement.dataset.theme = tone;
+    $('code').textContent = code(kind, name, sky);
+    $('where').textContent = where[kind];
+    if (now === running && !again) return;
+    running = now;
+    // Nothing is remembered here: a visitor who chose Off would otherwise find that no scene on this page starts.
+    weather = start(scenes[name].make({ sky }), { remember: false });
+    $('state').textContent = '';
+  }
+
+  // Open with the scene for today, if there is one.
+  const day = new Date(), today = `${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  const season = Object.keys(scenes).find((name) => {
+    const { from, to } = scenes[name];
+    return from <= to ? from <= today && today <= to : today >= from || today <= to;
+  }) ?? 'petals';
+  choose('scene', season);
+  choose('tone', scenes[season].tone);
+  update();
+
+  for (const input of document.querySelectorAll('input')) {
+    if (input.name !== 'scene') input.addEventListener('change', () => update());
+    // A click, not a change: choosing the same scene again starts it after a visitor has turned it off. Arrow keys click too.
+    else input.addEventListener('click', () => {
+      choose('tone', scenes[input.value].tone); // show each scene where it looks best
+      update(true);
+    });
+  }
+
+  const stop = async (options) => {
+    await weather.stop(options);
+    const left = document.querySelectorAll('[data-seasonal-atmosphere]').length;
+    $('state').textContent = left ? 'Something is still running.' : 'Stopped. Nothing is left on the page.';
+  };
+  $('stop').onclick = () => stop();
+  $('now').onclick = () => stop({ fade: false });
+  $('again').onclick = () => update(true);
+
+  for (const button of document.querySelectorAll('[data-copy]')) button.onclick = async () => {
+    const source = $(button.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(source.textContent);
+      $('copied').textContent = 'Copied.';
+      button.firstChild.data = 'Copied';
+      setTimeout(() => { button.firstChild.data = 'Copy'; $('copied').textContent = ''; }, 2000);
+    } catch { // no permission: select it, so that it can be copied by hand
+      getSelection().selectAllChildren(source);
+      $('copied').textContent = 'Selected. Press Ctrl or Command and C to copy.';
+    }
+  };
+</script>
+</html>

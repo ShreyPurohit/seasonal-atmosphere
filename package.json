@@ -1,0 +1,84 @@
+{
+  "name": "seasonal-atmosphere",
+  "version": "0.1.0",
+  "description": "Snow, petals, leaves and rain that look as if they belong on your website, and keep clear of its words.",
+  "keywords": [
+    "snow",
+    "rain",
+    "leaves",
+    "petals",
+    "autumn",
+    "winter",
+    "spring",
+    "seasonal",
+    "weather",
+    "canvas",
+    "animation",
+    "react",
+    "nextjs"
+  ],
+  "homepage": "https://github.com/ShreyPurohit/seasonal-atmosphere#readme",
+  "bugs": {
+    "url": "https://github.com/ShreyPurohit/seasonal-atmosphere/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShreyPurohit/seasonal-atmosphere.git"
+  },
+  "license": "MIT",
+  "author": "Shrey Purohit",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./snow": {
+      "types": "./dist/snow.d.ts",
+      "default": "./dist/snow.js"
+    },
+    "./petals": {
+      "types": "./dist/petals.d.ts",
+      "default": "./dist/petals.js"
+    },
+    "./leaves": {
+      "types": "./dist/leaves.d.ts",
+      "default": "./dist/leaves.js"
+    },
+    "./rain": {
+      "types": "./dist/rain.d.ts",
+      "default": "./dist/rain.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc",
+    "demo": "node demo/serve.mjs",
+    "test": "npm run build && node test/bundle.mjs && playwright test"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/react": "19.3.4",
+    "esbuild": "0.25.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3"
+  }
+}

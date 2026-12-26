@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>React test page</title>
+<script type="importmap">{ "imports": { "react": "/test/.build/react.js", "seasonal-atmosphere/": "/dist/" } }</script>
+<style>body { margin: 0; background: #fff; color: #222; font: 18px/1.6 sans-serif; min-height: 300vh } p { width: 400px; margin: 200px 0 0 60px }</style>
+<p id="words">Words that must stay clear.</p>
+<div id="root"></div>
+<script type="module">
+  import { createElement, createRoot, StrictMode } from 'react';
+  import { Atmosphere } from 'seasonal-atmosphere/react.js';
+  import { leaves } from 'seasonal-atmosphere/leaves.js';
+  import { snow } from 'seasonal-atmosphere/snow.js';
+  const root = createRoot(document.getElementById('root'));
+  // Every call builds new scene lists, as a parent component does when it renders again.
+  const scenes = { leaves: () => leaves(), snow: () => snow({ sky: true }), both: () => [leaves(), snow({ sky: true })] };
+  Object.assign(window, {
+    leaves,
+    show: (name, props) => root.render(name && createElement(StrictMode, null, createElement(Atmosphere, { scene: scenes[name](), ...props }))),
+  });
+</script>
+</html>

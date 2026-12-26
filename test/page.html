@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Test page</title>
+<script type="importmap">{ "imports": { "seasonal-atmosphere": "/dist/index.js", "seasonal-atmosphere/": "/dist/" } }</script>
+<style>body { margin: 0; background: #fff; color: #222; font: 18px/1.6 sans-serif; min-height: 300vh } p { width: 400px; margin: 200px 0 0 60px } button { border: 5px dashed red; padding: 40px }</style>
+<p id="words">Words that must stay clear. Words that must stay clear. Words that must stay clear. Words that must stay clear. Words that must stay clear. Words that must stay clear.</p>
+<script type="module">
+  import { start } from 'seasonal-atmosphere';
+  import { leaves } from 'seasonal-atmosphere/leaves.js';
+  import { petals } from 'seasonal-atmosphere/petals.js';
+  import { rain } from 'seasonal-atmosphere/rain.js';
+  import { snow } from 'seasonal-atmosphere/snow.js';
+  Object.assign(window, { start, leaves, petals, rain, snow });
+</script>
+</html>
