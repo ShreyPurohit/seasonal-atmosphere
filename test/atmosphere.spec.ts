@@ -175,6 +175,7 @@ test('works under strict security rules, and site styles do not leak in', async 
 });
 
 test('thins out on a slow device, but not on a 30 Hz screen', async ({ page }) => {
+  test.setTimeout(120_000); // it waits for 880 frames, and WebKit draws slowly on GitHub's machines
   // Stands in for the browser's clock: every frame claims to have taken `ms`, however fast it really ran.
   const drawnAfter = (ms: number) => page.evaluate(async (ms) => {
     const real = window.requestAnimationFrame, draw = CanvasRenderingContext2D.prototype.translate;
