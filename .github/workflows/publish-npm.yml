@@ -1,0 +1,52 @@
+# Run by hand from the Actions tab. It builds the package from main and stages it on npm, with proof of where it was built.
+# Nobody can install it until you approve it on npmjs.com, under Staged Packages.
+#
+# npm must trust this workflow first: the package's Settings, Trusted publishing, GitHub Actions
+#   Organization or user: ShreyPurohit
+#   Repository:           seasonal-atmosphere
+#   Workflow filename:    publish-npm.yml
+# npm forgets a new entry that is not used within two days, so add it when you are about to publish.
+name: Publish npm
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (check everything, send nothing to npm)'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+jobs:
+  checks:
+    name: Checks
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+  publish:
+    name: Stage on npm
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+      - run: npm install -g npm@11.21.3
+      - run: npm ci
+      - run: npm run build
+      - name: Stage the package
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [[ "$DRY_RUN" == "true" ]]; then
+            npm stage publish --provenance --access public --dry-run
+          else
+            npm stage publish --provenance --access public
+          fi

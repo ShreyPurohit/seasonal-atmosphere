@@ -1,0 +1,43 @@
+# Push a tag such as v0.5.0: every check runs, and then GitHub's bot makes the release, with notes and the package file.
+# Publishing to npm is separate: see publish-npm.yml.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+  release:
+    name: GitHub release
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Check that the tag matches the package version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $VERSION."
+            exit 1
+          fi
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build
+      - run: npm pack
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
+        with:
+          name: Seasonal Atmosphere ${{ github.ref_name }}
+          generate_release_notes: true
+          files: seasonal-atmosphere-*.tgz
+          fail_on_unmatched_files: true

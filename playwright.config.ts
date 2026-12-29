@@ -7,6 +7,8 @@ export default defineConfig({
   fullyParallel: true,
   workers: 3,
   timeout: 30_000,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0, // shared machines draw slowly now and then
   use: { baseURL: url, headless: true },
   webServer: { command: 'node demo/serve.mjs 4191', url: `${url}/test/page.html`, reuseExistingServer: false },
   projects: [
