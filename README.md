@@ -1,8 +1,8 @@
 # Seasonal Atmosphere
 
-Give your website an atmosphere, with a few lines of code.
+Bring your website to life, season by season.
 
-Snow, rain, blossom petals, autumn leaves, dandelion seeds or fireflies move over the page as if they belong there. They keep clear of your words and change their shading over light and dark sections. Visitors can play with them, turn them down or switch them off.
+With a few lines of code, snow, rain, blossom petals, autumn leaves, dandelion seeds or fireflies move over the page as if they belong there. They keep clear of your words and change their shading over light and dark sections. Visitors can play with them, turn them down or switch them off.
 
 **[Try all six scenes](https://shreypurohit.github.io/seasonal-atmosphere/)** in your browser.
 
