@@ -109,3 +109,8 @@ export const nothingLeft = async (page: Page) => {
   await expect(hosts(page)).toHaveCount(0);
   expect(await page.evaluate(() => window.left())).toEqual([]);
 };
+/** The first day of a month, at noon. Playwright's own clock would also replace the timers we count. */
+export const setMonth = (page: Page, month: number) => page.evaluate((m) => {
+  const Real = Date;
+  window.Date = class extends Real { constructor() { super(2027, m - 1, 1, 12); } } as DateConstructor;
+}, month);

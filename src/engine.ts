@@ -34,18 +34,29 @@ const DENSITY = [0.45, 1, 1.7];
 const KEY = 'seasonal-atmosphere';
 const FADE_IN = 3, FADE_OUT = 0.7; // seconds
 
-let current: AtmosphereHandle | undefined;
+/** Where the running atmosphere is kept: on the page itself, so that a second copy of this package finds it too. */
+const RUNNING: unique symbol = Symbol.for('seasonal-atmosphere') as never;
+const here = globalThis as { [RUNNING]?: AtmosphereHandle };
 
 /**
  * Starts a scene over the whole page. Give it several scenes and visitors can choose; the first one shows.
- * There is one atmosphere per page: starting again replaces the last one.
+ * There is one atmosphere per page: starting again replaces the last one. Outside its dates it changes nothing.
  */
 export function start(scenes: Scene | readonly Scene[], options: StartOptions = {}): AtmosphereHandle {
   const nothing = { stop: async () => {} };
   if (typeof document === 'undefined') return nothing; // on a server
-  void current?.stop();
   if (!inSeason(options.from, options.to)) return nothing;
-  return (current = run((Array.isArray(scenes) ? scenes : [scenes]) as SceneDefinition[], options));
+  void here[RUNNING]?.stop();
+  return run(once((Array.isArray(scenes) ? scenes : [scenes]) as SceneDefinition[]), options);
+}
+
+/** Scenes are told apart by id, so the same one twice would give the visitor two buttons for one scene. */
+function once(scenes: SceneDefinition[]) {
+  return scenes.filter((scene, i) => {
+    const first = scenes.findIndex((s) => s.id === scene.id) === i;
+    if (!first) console.warn(`seasonal-atmosphere: "${scene.label}" is in the list more than once. Only the first one is used.`);
+    return first;
+  });
 }
 
 function load(scenes: readonly Scene[]): Partial<Wanted> {
@@ -94,7 +105,7 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
     for (const c of [canvas, ...(host.shadowRoot?.querySelectorAll('canvas') ?? [])]) c.width = c.height = 0; // hands the memory back now, not at some later clean-up
     particles = [];
     art.clear();
-    if (current === atmosphere) current = undefined;
+    if (here[RUNNING] === atmosphere) delete here[RUNNING];
     gone();
   }
   const atmosphere: AtmosphereHandle = {
@@ -482,6 +493,7 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
     resume();
   }
 
+  here[RUNNING] = atmosphere;
   if (!g || !scenes.length || !host.attachShadow) remove(); // show nothing rather than something broken
   else if (document.body) begin();
   else document.addEventListener('DOMContentLoaded', begin, { once: true, signal });

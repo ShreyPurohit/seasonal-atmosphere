@@ -13,10 +13,12 @@
   import { snow } from 'seasonal-atmosphere/snow.js';
   const root = createRoot(document.getElementById('root'));
   // Every call builds new scene lists, as a parent component does when it renders again.
+  const component = (name, props) => createElement(Atmosphere, { key: name, scene: scenes[name](), ...props });
   const scenes = { leaves: () => leaves(), snow: () => snow(), both: () => [leaves(), snow()] };
   Object.assign(window, {
     leaves,
-    show: (name, props) => root.render(name && createElement(StrictMode, null, createElement(Atmosphere, { scene: scenes[name](), ...props }))),
+    show: (name, props) => root.render(name && createElement(StrictMode, null, component(name, props))),
+    showAll: (...list) => root.render(createElement(StrictMode, null, list.map(([name, props]) => component(name, props)))),
   });
 </script>
 </html>

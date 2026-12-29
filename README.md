@@ -54,7 +54,10 @@ export const Season = () => <Atmosphere scene={leaves()} from="09-22" to="11-30"
 
 Then place `<Season />` in your layout. It stays while visitors move between pages, and keeps clear of the words on each one. To have it on one page only, place it in that page.
 
+For several seasons, add one component for each, with its own dates.
+
 - In Next.js the `'use client'` file is needed. Using `<Atmosphere>` directly in a server page or layout stops with "Functions cannot be passed directly to Client Components".
+- One shows at a time: the last one mounted that is within its dates. When it is removed, the one before it returns.
 - It takes the same options as `start`, as props. For several scenes, pass a list: `scene={[leaves(), petals()]}`.
 - It works with React 18 and 19. React is not needed for `start`.
 
@@ -103,6 +106,15 @@ import { snow } from 'seasonal-atmosphere/snow';
 start([snow(), petals()]);
 ```
 
+Each scene can be in the list once.
+
+For one scene in each season, call `start` once for each. Outside its dates a call changes nothing, so the order does not matter:
+
+```js
+start(snow(), { from: '12-01', to: '02-28' });
+start(petals(), { from: '03-20', to: '05-10' });
+```
+
 ## Options
 
 | Option | Default | What it does |
@@ -119,7 +131,7 @@ start([snow(), petals()]);
 - It adds one element at the end of `<body>`. Its layers lie over your page, with a `z-index` from 39 to 45, and never make the page longer. Clicks pass through them, apart from its own button.
 - Snow, rain and fireflies tint light backgrounds, unless you turn that off. See [Background](#background).
 - It reads the position and colours of your content so that it can fade out near words, buttons and form fields. Nothing is sent anywhere.
-- There is one atmosphere per page. Calling `start` again replaces it.
+- There is one atmosphere per page. Calling `start` again replaces it, unless the new one is outside its dates.
 - Moving the pointer stirs the air, and a click or tap on an empty spot sends a puff.
 - On touch screens it moves with the page while you scroll, so it does not trail behind your finger. With a mouse, nearer pieces move more than far ones.
 - It pauses while the tab is hidden, and draws fewer particles on slow devices.

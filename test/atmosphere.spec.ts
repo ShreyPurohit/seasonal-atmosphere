@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { begin, hosts, html, ink, load, nothingLeft, showing, test } from './helpers.js';
+import { begin, hosts, html, ink, load, nothingLeft, setMonth, showing, test } from './helpers.js';
 
 test('shows leaves, then fades out and leaves nothing behind', async ({ page }) => {
   const before = await html(page);
@@ -447,13 +447,65 @@ for (const [today, from, to, shown] of [
   });
 }
 
-test('outside its dates it adds nothing at all, and ends what was running', async ({ page }) => {
-  await page.evaluate(() => { // a July day; Playwright's own clock would also replace the timers we count
-    const Real = Date;
-    window.Date = class extends Real { constructor() { super(2026, 6, 1, 12); } } as DateConstructor;
-  });
-  await begin(page);
-  await showing(page);
+test('outside its dates it adds nothing at all, and leaves alone what is running', async ({ page }) => {
+  await setMonth(page, 7);
   await begin(page, { from: '09-22', to: '11-30' });
   await nothingLeft(page);
+  await begin(page);
+  await showing(page);
+  await page.evaluate(() => { document.querySelector('[data-seasonal-atmosphere]')!.setAttribute('data-first', ''); });
+  await page.evaluate(() => window.start(window.snow(), { from: '09-22', to: '11-30' }).stop()); // stopping what never started is harmless too
+  await page.waitForTimeout(1600); // longer than a fade
+  await expect(page.locator('[data-first]')).toHaveCount(1);
+  await page.evaluate(() => window.weather.stop());
+  await nothingLeft(page);
+});
+
+test('one line for each season: the order does not matter', async ({ page }) => {
+  await setMonth(page, 1);
+  for (const winterFirst of [true, false]) {
+    await page.evaluate((first) => {
+      const winter = () => window.start(window.snow(), { from: '12-01', to: '02-28' });
+      const spring = () => window.start(window.petals(), { from: '03-20', to: '05-10' });
+      const both = first ? [winter(), spring()] : [spring(), winter()];
+      window.weather = both[first ? 0 : 1];
+    }, winterFirst);
+    await expect(page.getByRole('button', { name: 'Snow' })).toBeVisible();
+    await showing(page);
+    await expect(hosts(page)).toHaveCount(1);
+    await page.evaluate(() => window.weather.stop({ fade: false }));
+    await nothingLeft(page);
+  }
+});
+
+test('the same scene twice in a list counts once, and says so', async ({ page }) => {
+  const warnings: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'warning' && m.text().includes('seasonal-atmosphere')) warnings.push(m.text()); });
+  await page.evaluate(() => { window.weather = window.start([window.snow(), window.snow({ background: 'evening' }), window.petals()]); });
+  await page.getByRole('button', { name: 'Snow' }).click();
+  await expect(page.getByRole('radio', { name: 'Snow' })).toHaveCount(1);
+  await expect(page.getByRole('radio', { name: 'Snow' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Petals' }).check({ force: true });
+  await expect(page.getByRole('button', { name: 'Petals' })).toBeVisible();
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]).toContain('Snow');
+});
+
+test('two copies of the package share one atmosphere', async ({ page }) => {
+  await begin(page);
+  await showing(page);
+  await page.evaluate(async () => {
+    const copy = '/dist/engine.js?copy=2', first = window.weather;
+    window.weather = ((await import(copy)) as { start: typeof window.start }).start(window.snow());
+    await first.stop(); // the replaced one must not take the new one with it
+  });
+  await showing(page);
+  await expect(hosts(page)).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Snow' })).toBeVisible();
+  await begin(page); // and back to the first copy
+  await expect(hosts(page)).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Leaves' })).toBeVisible();
+  await page.evaluate(() => window.weather.stop());
+  await nothingLeft(page);
+  expect(await page.evaluate(() => Object.getOwnPropertySymbols(window).filter((s) => s.description === 'seasonal-atmosphere').length)).toBe(0);
 });
