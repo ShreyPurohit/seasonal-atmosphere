@@ -115,6 +115,27 @@ start(snow(), { from: '12-01', to: '02-28' });
 start(petals(), { from: '03-20', to: '05-10' });
 ```
 
+### Two or more at once
+
+A list lets visitors choose one scene. To show scenes at the same time, use `together`:
+
+```js
+import { start } from 'seasonal-atmosphere';
+import { fireflies } from 'seasonal-atmosphere/fireflies';
+import { snow } from 'seasonal-atmosphere/snow';
+import { together } from 'seasonal-atmosphere/together';
+
+start(together(snow(), fireflies()));
+```
+
+The result is a scene like any other. It works in React, and as one of the choices in a list: `start([together(snow(), fireflies()), petals()])`.
+
+- Any scenes can go together. Something that falls and something that floats is a good place to start.
+- Each scene has a little less in the air than it has alone, so the page does not get crowded. `amount` changes all of them.
+- There is one background tint: that of the first scene that has one. To keep your own colour, turn it off in every scene that tints: `together(snow({ background: false }), fireflies({ background: false }))`.
+- Visitors see one choice, such as "Snow + Fireflies".
+- Two scenes are plenty for most pages, and lighter on phones than three or more.
+
 ## Options
 
 | Option | Default | What it does |
@@ -131,7 +152,7 @@ start(petals(), { from: '03-20', to: '05-10' });
 - It adds one element at the end of `<body>`. Its layers lie over your page, with a `z-index` from 39 to 45, and never make the page longer. Clicks pass through them, apart from its own button.
 - Snow, rain and fireflies tint light backgrounds, unless you turn that off. See [Background](#background).
 - It reads the position and colours of your content so that it can fade out near words, buttons and form fields. Nothing is sent anywhere.
-- There is one atmosphere per page. Calling `start` again replaces it, unless the new one is outside its dates.
+- There is one atmosphere per page. Calling `start` again replaces it, unless the new one is outside its dates. For several scenes at once, use [`together`](#two-or-more-at-once).
 - Moving the pointer stirs the air, and a click or tap on an empty spot sends a puff.
 - On touch screens it moves with the page while you scroll, so it does not trail behind your finger. With a mouse, nearer pieces move more than far ones.
 - It pauses while the tab is hidden, and draws fewer particles on slow devices.

@@ -101,8 +101,6 @@ const define = (colours?: SkyColours): SceneDefinition<Flake, Art> => ({
     b.y += (b.fall + Math.sin(swing * 1.7 + b.phase) * b.fall * 0.16) * dt;
     b.turn += b.spin * dt;
   },
-  under: (art, view) => art.sky?.draw(view),
-  leave: (art) => art.sky?.hide(),
   draw(g, b, alpha, art) {
     const s = (b.r / R) * S * (1 + 0.45 * b.tone);
     for (let light = 0; light < 2; light++) {

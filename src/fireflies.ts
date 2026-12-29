@@ -94,8 +94,6 @@ const define = (colours?: SkyColours): SceneDefinition<Firefly, Art> => ({
     b.x += (Math.cos(b.heading) * pace + blown) * dt;
     b.y += (Math.sin(b.heading) * pace * 0.6 - glow * 7 + 1.7) * dt;
   },
-  under: (art, view) => art.sky?.draw(view),
-  leave: (art) => art.sky?.hide(),
   draw(g, b, alpha, art, view) {
     const s = b.r * 3.2 * mix(0.8, 1, b.lit);
     const show = (set: HTMLCanvasElement[][], v: number) => {

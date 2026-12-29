@@ -92,8 +92,6 @@ const define = (colours?: SkyColours): SceneDefinition<Drop, Art> => ({
     b.x += b.dx * dt;
     b.y += b.dy * dt;
   },
-  under: (art, view) => art.sky?.draw(view),
-  leave: (art) => art.sky?.hide(),
   draw(g, b, alpha, { streaks, sky }, { scroll, scale }) {
     const y = b.y + scroll;
     const pale = !!sky && Math.max(sky.at(b.x, y), sky.at(b.x, y - 26), sky.at(b.x, y + 14)) > 0.3;

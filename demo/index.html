@@ -8,7 +8,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://shreypurohit.github.io/seasonal-atmosphere/">
 <meta property="og:title" content="Snow, petals, fireflies and more for your website">
-<meta property="og:description" content="They move over the whole page but keep clear of your words. Try all six scenes and copy the code.">
+<meta property="og:description" content="They move over the whole page but keep clear of your words. Try all six scenes, or two at once, and copy the code.">
 <meta property="og:image" content="https://shreypurohit.github.io/seasonal-atmosphere/scenes.jpg">
 <meta property="og:image:alt" content="Six pages, one each with petals, leaves, dandelion seeds, snow, rain and fireflies">
 <meta name="twitter:card" content="summary_large_image">
@@ -68,6 +68,7 @@
   .pick :checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent) }
   .pick :focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px }
   .tone[hidden] { display: none }
+  .pick[hidden] { display: none }
   .calm { display: none; border-left: 4px solid var(--accent); padding-left: 12px; margin: 14px 0 0 }
   @media (prefers-reduced-motion: reduce) { .calm { display: block } }
 
@@ -123,7 +124,8 @@
   "seasonal-atmosphere/snow": "./dist/snow.js",
   "seasonal-atmosphere/petals": "./dist/petals.js",
   "seasonal-atmosphere/leaves": "./dist/leaves.js",
-  "seasonal-atmosphere/rain": "./dist/rain.js"
+  "seasonal-atmosphere/rain": "./dist/rain.js",
+  "seasonal-atmosphere/together": "./dist/together.js"
 } }
 </script>
 
@@ -169,6 +171,16 @@ start(leaves(), {
         <label class="scene" style="--c:var(--leaves)"><input class="away" type="radio" name="scene" value="leaves" checked><b>Leaves</b><span class="bar"><i style="left:72.3%;width:19.2%"></i></span><span class="away">, 22 September to 30 November</span></label>
       </fieldset>
       <p class="note">Example dates for the north. You can try every scene now.</p>
+      <fieldset class="tone">
+        <legend>Add a second scene</legend>
+        <label class="pick"><input class="away" type="radio" name="second" value="none" checked><span>None</span></label>
+        <label class="pick"><input class="away" type="radio" name="second" value="snow"><span>Snow</span></label>
+        <label class="pick"><input class="away" type="radio" name="second" value="petals"><span>Petals</span></label>
+        <label class="pick"><input class="away" type="radio" name="second" value="dandelion"><span>Dandelion</span></label>
+        <label class="pick"><input class="away" type="radio" name="second" value="fireflies"><span>Fireflies</span></label>
+        <label class="pick"><input class="away" type="radio" name="second" value="rain"><span>Rain</span></label>
+        <label class="pick"><input class="away" type="radio" name="second" value="leaves"><span>Leaves</span></label>
+      </fieldset>
       <fieldset class="tone">
         <legend>Try it on a</legend>
         <label class="pick"><input class="away" type="radio" name="tone" value="light" checked><span>White page</span></label>
@@ -274,6 +286,7 @@ function stopWeather() {
   import { petals } from 'seasonal-atmosphere/petals';
   import { rain } from 'seasonal-atmosphere/rain';
   import { snow } from 'seasonal-atmosphere/snow';
+  import { together } from 'seasonal-atmosphere/together';
 
   const scenes = {
     snow: { make: snow, from: '12-01', to: '02-28', tone: 'dark', usual: 'pale' },
@@ -286,11 +299,15 @@ function stopWeather() {
   const $ = (id) => document.getElementById(id);
   const chosen = (name) => document.querySelector(`input[name=${name}]:checked`).value;
   const choose = (name, value) => { document.querySelector(`input[name=${name}][value=${value}]`).checked = true; };
+  const title = (name) => name[0].toUpperCase() + name.slice(1);
   let weather, running;
 
-  function code(kind, name, background) {
-    const { from, to } = scenes[name], call = `${name}(${background === undefined ? '' : `{ background: ${background && `'${background}'`} }`})`;
-    const scene = `import { ${name} } from 'seasonal-atmosphere/${name}';`;
+  /** `parts` holds a name and a background for each scene that shows. */
+  function code(kind, parts) {
+    const { from, to } = scenes[parts[0].name];
+    const calls = parts.map(({ name, background }) => `${name}(${background === undefined ? '' : `{ background: ${background && `'${background}'`} }`})`);
+    const call = calls.length > 1 ? `together(${calls.join(', ')})` : calls[0];
+    const scene = [...parts.map((p) => p.name), ...(parts.length > 1 ? ['together'] : [])].map((name) => `import { ${name} } from 'seasonal-atmosphere/${name}';`).join('\n');
     if (kind === 'js') return `import { start } from 'seasonal-atmosphere';\n${scene}\n\nstart(${call}, {\n  from: '${from}',\n  to: '${to}',\n});`;
     return `${kind === 'next' ? "'use client';\n" : ''}import { Atmosphere } from 'seasonal-atmosphere/react';\n${scene}\n\nexport const Season = () => (\n  <Atmosphere\n    scene={${call}}\n    from="${from}"\n    to="${to}"\n  />\n);`;
   }
@@ -302,18 +319,22 @@ function stopWeather() {
 
   function update(again) {
     const name = chosen('scene'), tone = chosen('tone'), kind = chosen('kind');
-    const { usual } = scenes[name], tints = Boolean(usual && tone === 'light'), choice = chosen('background');
+    for (const input of document.querySelectorAll('input[name=second]')) input.parentElement.hidden = input.value === name;
+    if (chosen('second') === name) choose('second', 'none');
+    const names = [name, chosen('second')].filter((n) => n !== 'none'), tinting = names.find((n) => scenes[n].usual); // the first one with a tint decides
+    const usual = scenes[tinting]?.usual, tints = Boolean(usual && tone === 'light'), choice = chosen('background');
     const background = !tints || choice === usual ? undefined : choice === 'off' ? false : choice; // left out where it is the default
-    const now = `${name} ${tints} ${background}`;
+    const parts = names.map((n) => ({ name: n, background: n === tinting || (background === false && scenes[n].usual) ? background : undefined }));
+    const now = `${names} ${tints} ${background}`;
     document.documentElement.dataset.theme = tone;
     $('backgrounds').hidden = $('tinted').hidden = !tints;
-    $('tinted').textContent = background !== false ? `${name[0].toUpperCase()}${name.slice(1)} ${name === 'fireflies' ? 'tint' : 'tints'} a light page by default. Choose Off to keep your own background.` : name === 'fireflies' ? 'Your own background stays, but fireflies only show on dark parts of the page.' : 'Your own background stays, but this scene is harder to see on white.';
-    $('code').textContent = code(kind, name, background);
+    $('tinted').textContent = !tints ? '' : background !== false ? `${title(tinting)} ${tinting === 'fireflies' ? 'tint' : 'tints'} a light page by default. Choose Off to keep your own background.` : names.includes('fireflies') ? 'Your own background stays, but fireflies only show on dark parts of the page.' : 'Your own background stays, but this scene is harder to see on white.';
+    $('code').textContent = code(kind, parts);
     $('where').textContent = where[kind];
     if (now === running && !again) return;
     running = now;
     // Nothing is remembered here: a visitor who chose Off would otherwise find that no scene on this page starts.
-    weather = start(scenes[name].make({ background }), { remember: false });
+    weather = start(together(...parts.map((p) => scenes[p.name].make({ background: p.background }))), { remember: false });
     $('state').textContent = '';
   }
 
@@ -329,7 +350,11 @@ function stopWeather() {
   update();
 
   for (const input of document.querySelectorAll('input')) {
-    if (input.name !== 'scene') input.addEventListener('change', () => update());
+    if (input.name !== 'scene') input.addEventListener('change', () => {
+      const its = scenes[input.value]?.usual;
+      if (its && !scenes[chosen('scene')].usual) choose('background', its); // the second scene brings the tint
+      update();
+    });
     // A click, not a change: choosing the same scene again starts it after a visitor has turned it off. Arrow keys click too.
     else input.addEventListener('click', () => {
       choose('tone', scenes[input.value].tone); // show each scene where it looks best

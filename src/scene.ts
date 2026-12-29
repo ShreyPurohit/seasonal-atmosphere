@@ -59,14 +59,28 @@ export interface SceneDefinition<P extends Particle = Particle, Art = unknown> e
   /** Too fast for each particle to fade near words: they share one wind, and `over` keeps the words clear. */
   readonly quick?: boolean;
   count(width: number, height: number): number;
-  /** Paints the artwork, once per `start`, so it can also hold what the scene must remember. Call `breathe` often, so the page never stalls. */
+  /**
+   * Paints the artwork, once per `start`, so it can also hold what the scene must remember. Call `breathe` often, so the page never stalls.
+   * If it has a `sky`, the engine draws that: there is one for the whole page, so scenes shown together are handed the same one.
+   */
   paint(breathe: () => Promise<void>): Promise<Art>;
   make(depth: number, index: number, random: Random): NewParticle<P>;
   move(p: P, dt: number, wind: number, time: number, random: Random): void;
   draw(g: CanvasRenderingContext2D, p: P, alpha: number, art: Art, view: View): void;
-  /** Runs before the particles are drawn, and after. */
-  under?(art: Art, view: View): void;
+  /** Runs after the particles are drawn. It may wipe the canvas, so scenes that have it are drawn before the others. */
   over?(g: CanvasRenderingContext2D, art: Art, view: View): void;
-  /** Another scene takes over, or none. */
-  leave?(art: Art): void;
+}
+
+/** Several scenes at the same time, made by `together`. Internal too. */
+export interface Mix extends Scene {
+  readonly parts: readonly SceneDefinition[];
+}
+
+/** Scenes are told apart by id, so a second one with the same id is left out. */
+export function once<S extends Scene>(scenes: readonly S[]): S[] {
+  return scenes.filter((scene, i) => {
+    const first = scenes.findIndex((s) => s.id === scene.id) === i;
+    if (!first) console.warn(`seasonal-atmosphere: "${scene.label}" is there more than once. Only the first one is used.`);
+    return first;
+  });
 }

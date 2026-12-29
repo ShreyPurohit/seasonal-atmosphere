@@ -3,7 +3,8 @@ import { addControls, CONTROL_CSS, type Wanted } from './controls.js';
 import { inSeason } from './dates.js';
 import { clamp, mix, smooth } from './math.js';
 import { HOST, readPage, type PageMap } from './page.js';
-import type { Particle, Scene, SceneDefinition, View } from './scene.js';
+import { once, type Mix, type Particle, type Scene, type SceneDefinition, type View } from './scene.js';
+import type { Sky } from './sky.js';
 
 export interface StartOptions {
   /** How much is in the air. Default: `medium`. */
@@ -34,6 +35,14 @@ const DENSITY = [0.45, 1, 1.7];
 const KEY = 'seasonal-atmosphere';
 const FADE_IN = 3, FADE_OUT = 0.7; // seconds
 
+/** A scene that is showing. There are several after `together`. */
+interface Part {
+  scene: SceneDefinition;
+  art: unknown;
+  particles: Particle[];
+}
+const partsOf = (scene: Scene) => ('parts' in scene ? (scene as Mix).parts : [scene as SceneDefinition]);
+
 /** Where the running atmosphere is kept: on the page itself, so that a second copy of this package finds it too. */
 const RUNNING: unique symbol = Symbol.for('seasonal-atmosphere') as never;
 const here = globalThis as { [RUNNING]?: AtmosphereHandle };
@@ -47,16 +56,7 @@ export function start(scenes: Scene | readonly Scene[], options: StartOptions = 
   if (typeof document === 'undefined') return nothing; // on a server
   if (!inSeason(options.from, options.to)) return nothing;
   void here[RUNNING]?.stop();
-  return run(once((Array.isArray(scenes) ? scenes : [scenes]) as SceneDefinition[]), options);
-}
-
-/** Scenes are told apart by id, so the same one twice would give the visitor two buttons for one scene. */
-function once(scenes: SceneDefinition[]) {
-  return scenes.filter((scene, i) => {
-    const first = scenes.findIndex((s) => s.id === scene.id) === i;
-    if (!first) console.warn(`seasonal-atmosphere: "${scene.label}" is in the list more than once. Only the first one is used.`);
-    return first;
-  });
+  return run(once<Scene>(Array.isArray(scenes) ? scenes : [scenes]).filter((s) => partsOf(s).length), options);
 }
 
 function load(scenes: readonly Scene[]): Partial<Wanted> {
@@ -71,7 +71,7 @@ function load(scenes: readonly Scene[]): Partial<Wanted> {
   return kept;
 }
 
-function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, remember = true }: StartOptions): AtmosphereHandle {
+function run(scenes: Scene[], { amount = 'medium', controls = true, remember = true }: StartOptions): AtmosphereHandle {
   // Everything that outlives a function call is released through this one controller, or in `remove`.
   const life = new AbortController(), { signal } = life;
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -103,14 +103,14 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
     timers.clear();
     host.remove();
     for (const c of [canvas, ...(host.shadowRoot?.querySelectorAll('canvas') ?? [])]) c.width = c.height = 0; // hands the memory back now, not at some later clean-up
-    particles = [];
+    playing = [];
     art.clear();
     if (here[RUNNING] === atmosphere) delete here[RUNNING];
     gone();
   }
   const atmosphere: AtmosphereHandle = {
     stop({ fade = true } = {}) {
-      const visible = scene && shown > 0 && !document.hidden;
+      const visible = playing.length && shown > 0 && !document.hidden;
       if (!fade || !visible) remove();
       else if (!stopping) {
         stopping = true;
@@ -132,12 +132,12 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
     amount: kept.amount ?? Math.max(0, AMOUNTS.indexOf(amount)),
   };
   let now: Wanted = { scene: null, amount: 1 };
-  let scene: SceneDefinition | undefined;
-  const art = new Map<string, unknown>();
+  let playing: Part[] = [], sky: Sky | undefined;
+  const art = new Map<SceneDefinition, unknown>();
   let painting = false;
   let panel: ReturnType<typeof addControls> | undefined;
 
-  let W = 0, H = 0, scale = 1, page: PageMap, particles: Particle[] = [];
+  let W = 0, H = 0, scale = 1, page: PageMap;
   let time = 40, shown = 0, last = 0, scroll = 0, tick = 0, gust = 0;
   let readTimer: ReturnType<typeof setTimeout> | undefined, lastRead = 0, asked = 0, tall = 0, pad = 0, shiftX = 0, shiftY = 0;
   let pace = 1 / 60, late = 0, share = 1; // how long frames take, and the share of particles a slow device keeps
@@ -171,11 +171,12 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
     } else asked = performance.now();
     readTimer = later(() => {
       readTimer = undefined;
-      if (scene) readNow();
+      if (playing.length) readNow();
     }, glued ? 250 : 120); // longer on touch screens, so it does not fall between two swipes
   }
 
-  const goal = () => Math.max(1, Math.round(((scene!.count(W, H - 2 * pad) * H) / (H - 2 * pad)) * DENSITY[now.amount] * share));
+  /** Two scenes together have 70% each of what they have alone, three have 58%, and so on: fuller than one, but never crowded. */
+  const goal = ({ scene }: Part) => Math.max(1, Math.round(((scene.count(W, H - 2 * pad) * H) / (H - 2 * pad)) * DENSITY[now.amount] * share / Math.sqrt(playing.length)));
   function quietAt(p: Particle) {
     const y = p.y + scroll;
     let q = page.quiet(p.x, y);
@@ -187,17 +188,17 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
     for (const b of page.pinned) if (p.x + e > b.x && p.x - e < b.x + b.w && on + e > b.y && on - e < b.y + b.h) q = 0;
     return q;
   }
-  const lightAt = (p: Particle) => smooth(scene!.turns[0], scene!.turns[1], page.light(p.x, p.y + scroll));
-  function look(p: Particle) {
+  const lightAt = (p: Particle, { turns }: SceneDefinition) => smooth(turns[0], turns[1], page.light(p.x, p.y + scroll));
+  function look(p: Particle, scene: SceneDefinition) {
     p.wind = wind(p.x, p.y, time);
     p.density = patch(p.x, p.y, time);
-    p.light = lightAt(p);
+    p.light = lightAt(p, scene);
     p.quiet = quietAt(p);
   }
-  function fill() {
-    const n = goal(), rnd = Math.random;
-    particles = Array.from({ length: n }, (_, i) => {
-      const p = scene!.make((i + rnd()) / n, i, rnd) as Particle;
+  function fill(part: Part) {
+    const { scene } = part, n = goal(part), rnd = Math.random;
+    const particles = part.particles = Array.from({ length: n }, (_, i) => {
+      const p = scene.make((i + rnd()) / n, i, rnd) as Particle;
       p.x = rnd() * W;
       p.y = rnd() * H;
       return p;
@@ -217,7 +218,7 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
         }
       }
       p.vx = p.vy = p.push = 0;
-      look(p);
+      look(p, scene);
       p.alpha = p.quiet;
       p.tone = p.light;
     });
@@ -237,13 +238,13 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
     if (glued) canvas.style.height = `${H}px`;
     g!.setTransform(scale, 0, 0, scale, 0, 0);
     g!.imageSmoothingQuality = 'high';
-    if (!scene) return;
-    for (const p of particles) {
+    if (!playing.length) return;
+    for (const { particles } of playing) for (const p of particles) {
       p.x *= sx;
       p.y *= sy;
     }
     readNow();
-    if (wide && goal() !== particles.length) fill();
+    if (wide) for (const part of playing) if (goal(part) !== part.particles.length) fill(part);
     draw(0); // resizing empties the canvas, so redraw at once
   }
 
@@ -256,15 +257,15 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
     const stir = Math.hypot(hand.vx, hand.vy) > 20, slow = Math.exp(-dt / 0.9);
     const ease = 1 - Math.exp(-dt / 0.4), hush = 1 - Math.exp(-dt / 0.14); // quieten quickly, return slowly
     const every = dt < 1 / 40 ? 3 : 1; // the air changes slowly, so a third of the particles look each frame. After a long frame they all do, or they drift onto words
-    const shared = scene!.quick ? wind(W / 2, H / 2, time) : 0;
-    particles.forEach((p, i) => {
+    const shared = wind(W / 2, H / 2, time);
+    for (const { scene, particles } of playing) particles.forEach((p, i) => {
       const turn = (tick + i) % every === 0;
-      if (scene!.quick) {
+      if (scene.quick) {
         p.wind = shared;
-        p.tone = p.light = lightAt(p);
+        p.tone = p.light = lightAt(p, scene);
         p.alpha = p.quiet = 1;
         if (turn) p.density = patch(p.x, p.y, time);
-      } else if (turn) look(p);
+      } else if (turn) look(p, scene);
       if (stir) {
         const dx = p.x - hand.x, dy = p.y - hand.y, d2 = dx * dx + dy * dy;
         if (d2 < 25600) {
@@ -277,14 +278,14 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
       p.vy = clamp(p.vy, -420, 420) * slow;
       const blow = gust > 0.02 ? gust * 330 * (0.45 + 0.75 * p.z) * (0.75 + 0.25 * Math.sin(p.y / 90 + time * 3)) : 0;
       p.push = Math.abs(p.vx) + Math.abs(p.vy) + blow;
-      scene!.move(p, dt, p.wind + blow, time, Math.random);
+      scene.move(p, dt, p.wind + blow, time, Math.random);
       p.x += p.vx * dt;
       p.y += p.vy * dt - scrolled * (glued ? 1 : 0.12 + 0.5 * p.z); // nearer things move more when the page scrolls. On a glued canvas they would shake
       const m = p.r * 2 + 12;
       if (glued && (p.y < -m || p.y > H + m) && Math.abs(scrolled) > 1) { // back in at the other side, and quiet at once if it lands on words
         const all = H + 2 * m;
         p.y = ((((p.y + m) % all) + all) % all) - m;
-        look(p);
+        look(p, scene);
         p.alpha = p.quiet;
         p.tone = p.light;
       }
@@ -302,16 +303,18 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
 
   function draw(dt: number) {
     g!.clearRect(0, 0, W, H);
-    const arrive = smooth(0, 1, shown), picture = art.get(scene!.id);
+    const arrive = smooth(0, 1, shown);
     if (glued) canvas.style.transform = `translateY(${scroll}px)`;
     const view: View = { sheet, page, scroll, width: W, height: H, pad, scale, arrive, dt };
-    scene!.under?.(picture, view);
-    for (const p of particles) {
-      const a = arrive * p.alpha * mix(scene!.thin, 1, p.density);
-      if (a > 0.015) scene!.draw(g!, p, a, picture, view);
+    sky?.draw(view);
+    for (const { scene, art, particles } of playing) {
+      for (const p of particles) {
+        const a = arrive * p.alpha * mix(scene.thin, 1, p.density);
+        if (a > 0.015) scene.draw(g!, p, a, art, view);
+      }
+      g!.globalAlpha = 1;
+      scene.over?.(g!, art, view);
     }
-    g!.globalAlpha = 1;
-    scene!.over?.(g!, picture, view);
   }
 
   /** Below about 27 frames a second, let one particle in five go, down to two fifths of them. */
@@ -322,7 +325,7 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
     if (late < 60 || share < 0.5) return;
     late = 0;
     share *= 0.8;
-    particles = particles.filter((_, i) => i % 5 !== 2);
+    for (const part of playing) part.particles = part.particles.filter((_, i) => i % 5 !== 2);
   }
 
   /** Re-reads the page after it grows or shrinks. A ResizeObserver on the whole page would collide with a site's own in Safari. */
@@ -337,11 +340,12 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
   /** The old scene has faded out: bring in the new one. */
   async function swap() {
     painting = true;
-    const next = { ...want }, coming = scenes.find((s) => s.id === next.scene);
-    if (coming && !art.has(coming.id)) {
+    const next = { ...want }, found = scenes.find((s) => s.id === next.scene), coming = found ? partsOf(found) : [];
+    for (const scene of coming) {
+      if (art.has(scene)) continue;
       // Painting is split into short slices so the page never stalls.
       let slice = performance.now();
-      const picture = await coming.paint(async () => {
+      const picture = await scene.paint(async () => {
         if (signal.aborted) throw signal.reason;
         if (performance.now() - slice > 6) {
           await new Promise<void>((r) => later(r, 0)); // if stopped here, the timer is cancelled and the painting simply never goes on
@@ -353,18 +357,27 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
         throw error;
       });
       if (signal.aborted) return; // stopped while painting
-      art.set(coming.id, picture);
+      art.set(scene, picture);
     }
-    if (scene) scene.leave?.(art.get(scene.id));
+    sky?.hide();
+    sky = undefined;
     now = next;
-    scene = coming;
+    playing = coming.map((scene) => {
+      let its = art.get(scene) as { sky?: Sky };
+      if (its.sky) { // two tints would darken the page twice, so all of them use the first one
+        sky ??= its.sky;
+        its = { ...its, sky };
+      }
+      return { scene, art: its, particles: [] };
+    });
+    playing.sort((a, b) => Number(!!b.scene.over) - Number(!!a.scene.over));
     shown = 0;
     painting = false;
-    canvas.hidden = !scene;
-    if (scene) {
+    canvas.hidden = !playing.length;
+    if (playing.length) {
       size();
       readNow();
-      fill();
+      playing.forEach(fill);
     }
     resume();
   }
@@ -395,7 +408,7 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
     scroll = scrollY - pad;
     if (document.hidden && stopping) return remove();
     if (document.hidden || painting) return;
-    if (scene) frame = requestAnimationFrame(loop);
+    if (playing.length) frame = requestAnimationFrame(loop);
     else if (!settled()) void swap();
   }
 
@@ -416,7 +429,7 @@ function run(scenes: SceneDefinition[], { amount = 'medium', controls = true, re
   }
 
   function puff(x: number, y: number) {
-    for (const p of particles) {
+    for (const { particles } of playing) for (const p of particles) {
       const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
       if (d >= 230) continue;
       const f = (1 - d / 230) * 380 * (0.6 + 0.6 * p.z);
