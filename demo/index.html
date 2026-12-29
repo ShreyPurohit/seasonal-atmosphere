@@ -13,6 +13,23 @@
 <meta property="og:image:alt" content="Six pages, one each with petals, leaves, dandelion seeds, snow, rain and fireflies">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4' fill='%231c4a63'/%3E%3Cpath d='M3 8h9a2.4 2.4 0 1 0-2.3-3.2M3 12h11a2.2 2.2 0 1 1-2.1 3M3 16h5' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>
+  // Which scene is for today, and on which page it looks best. This runs before anything is drawn, or the page would open white and then turn dark.
+  const seasons = {
+    snow: { from: '12-01', to: '02-28', tone: 'dark' },
+    petals: { from: '03-20', to: '05-10', tone: 'light' },
+    dandelion: { from: '04-20', to: '06-15', tone: 'light' },
+    fireflies: { from: '06-10', to: '07-31', tone: 'dark' },
+    rain: { from: '06-01', to: '08-31', tone: 'dark' },
+    leaves: { from: '09-22', to: '11-30', tone: 'light' },
+  };
+  const now = new Date(), today = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const season = Object.keys(seasons).find((name) => {
+    const { from, to } = seasons[name];
+    return from <= to ? from <= today && today <= to : today >= from || today <= to;
+  }) ?? 'petals';
+  document.documentElement.dataset.theme = seasons[season].tone;
+</script>
 <style>
   /* Named as colours, so the browser can fade each of them, and with them the whole page, from light to dark. */
   @property --paper { syntax: "<color>"; inherits: true; initial-value: #888 }
@@ -265,13 +282,21 @@ start(leaves(), {
         <label class="pick"><input class="away" type="radio" name="tone" value="light" checked><span>White page</span></label>
         <label class="pick"><input class="away" type="radio" name="tone" value="dark"><span>Dark page</span></label>
       </fieldset>
-      <fieldset class="tone" id="backgrounds">
+      <fieldset class="tone" id="backgrounds" hidden>
         <legend>Background</legend>
         <label class="pick"><input class="away" type="radio" name="background" value="pale" checked><span>Pale</span></label>
         <label class="pick"><input class="away" type="radio" name="background" value="evening"><span>Evening</span></label>
         <label class="pick"><input class="away" type="radio" name="background" value="off"><span>Off</span></label>
       </fieldset>
-      <p class="note" id="tinted"></p>
+      <p class="note" id="tinted" hidden></p>
+    <script>
+        // Until the scenes have loaded, show what they will show, so that nothing jumps.
+        document.querySelector(`input[name=scene][value=${season}]`).checked = true;
+        document.querySelector(`input[name=tone][value=${seasons[season].tone}]`).checked = true;
+        for (const input of document.querySelectorAll('input[name=second]')) input.parentElement.hidden = input.value === season;
+        document.getElementById('code').textContent = document.getElementById('code').textContent
+          .replaceAll('leaves', season).replace(seasons.leaves.from, seasons[season].from).replace(seasons.leaves.to, seasons[season].to);
+      </script>
     </div>
   </div>
 
@@ -405,12 +430,12 @@ function stopWeather() {
   import { together } from 'seasonal-atmosphere/together';
 
   const scenes = {
-    snow: { make: snow, from: '12-01', to: '02-28', tone: 'dark', usual: 'pale' },
-    petals: { make: petals, from: '03-20', to: '05-10', tone: 'light' },
-    dandelion: { make: dandelion, from: '04-20', to: '06-15', tone: 'light' },
-    fireflies: { make: fireflies, from: '06-10', to: '07-31', tone: 'dark', usual: 'evening' },
-    rain: { make: rain, from: '06-01', to: '08-31', tone: 'dark', usual: 'pale' },
-    leaves: { make: leaves, from: '09-22', to: '11-30', tone: 'light' },
+    snow: { make: snow, ...seasons.snow, usual: 'pale' },
+    petals: { make: petals, ...seasons.petals },
+    dandelion: { make: dandelion, ...seasons.dandelion },
+    fireflies: { make: fireflies, ...seasons.fireflies, usual: 'evening' },
+    rain: { make: rain, ...seasons.rain, usual: 'pale' },
+    leaves: { make: leaves, ...seasons.leaves },
   };
   const $ = (id) => document.getElementById(id);
   const chosen = (name) => document.querySelector(`input[name=${name}]:checked`).value;
@@ -505,11 +530,6 @@ function stopWeather() {
   };
 
   // Open with the scene for today, if there is one.
-  const day = new Date(), today = `${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-  const season = Object.keys(scenes).find((name) => {
-    const { from, to } = scenes[name];
-    return from <= to ? from <= today && today <= to : today >= from || today <= to;
-  }) ?? 'petals';
   choose('scene', season);
   choose('tone', scenes[season].tone);
   if (scenes[season].usual) choose('background', scenes[season].usual);
