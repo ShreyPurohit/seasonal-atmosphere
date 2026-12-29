@@ -19,7 +19,7 @@ import { leaves } from 'seasonal-atmosphere/leaves';
 start(leaves());
 ```
 
-Run it once, in the browser. It needs a build tool such as Vite, webpack or Next.js. Your site includes only the scenes you import, and with one scene that adds 9 to 11 KB of compressed JavaScript.
+Run it once, in the browser. It needs a build tool such as Vite, webpack or Next.js. Your site includes only the scenes you import, and with one scene that adds 11 to 13 KB of compressed JavaScript.
 
 **On light pages, snow, rain and fireflies also tint your background.** Turn that off with [`background: false`](#background).
 
@@ -136,6 +136,32 @@ The result is a scene like any other. It works in React, and as one of the choic
 - Visitors see one choice, such as "Snow + Fireflies".
 - Two scenes are plenty for most pages, and lighter on phones than three or more.
 
+### Through the day
+
+To change the scene with the time of day, use `byHour`:
+
+```js
+import { start } from 'seasonal-atmosphere';
+import { byHour } from 'seasonal-atmosphere/by-hour';
+import { fireflies } from 'seasonal-atmosphere/fireflies';
+import { petals } from 'seasonal-atmosphere/petals';
+import { together } from 'seasonal-atmosphere/together';
+
+start(byHour({
+  6: petals(),
+  9: null, // nothing during the working day
+  18: together(petals(), fireflies()),
+  22: fireflies(), // through the night, until 6
+}));
+```
+
+- Each scene starts at its hour, a whole number from 0 to 23, and lasts until the next one. The last one runs on past midnight.
+- It uses the visitor's own clock, and changes while the page is open. One scene melts into the next over six seconds.
+- `null` shows nothing. If there is no other scene to choose, the visitor button goes too, until the next scene comes.
+- A visitor who turned it off is left alone.
+- The result is a scene like any other, for React, with dates, or as one of the choices in a list. Only `together` cannot take it: put `together` inside `byHour`, as above.
+- To see one hour while you build, start its scene by itself. The [demo](https://shreypurohit.github.io/seasonal-atmosphere/) plays a whole day in a minute.
+
 ## Options
 
 | Option | Default | What it does |
@@ -145,16 +171,16 @@ The result is a scene like any other. It works in React, and as one of the choic
 | `remember` | `true` | Keeps the visitor's choice in their own browser. Ignored when `controls` is off |
 | `from`, `to` | All year | First and last day to show anything, as month and day: `from: '12-01', to: '02-28'` |
 
-**Dates** repeat every year and use the visitor's own calendar. Both days count, and a range can run over the new year. With only one of them, the range runs from 1 January or to 31 December. They are checked when the scene starts, so a page left open does not change at midnight. A date in the wrong format shows nothing and leaves a warning in the console.
+**Dates** repeat every year and use the visitor's own calendar. Both days count, and a range can run over the new year. With only one of them, the range runs from 1 January or to 31 December. They are checked when the scene starts, so a page left open does not change season at midnight. A date in the wrong format shows nothing and leaves a warning in the console.
 
 ## What it does to your page
 
 - It adds one element at the end of `<body>`. Its layers lie over your page, with a `z-index` from 39 to 45, and never make the page longer. Clicks pass through them, apart from its own button.
 - Snow, rain and fireflies tint light backgrounds, unless you turn that off. See [Background](#background).
 - It reads the position and colours of your content so that it can fade out near words, buttons and form fields. Nothing is sent anywhere.
-- There is one atmosphere per page. Calling `start` again replaces it, unless the new one is outside its dates. For several scenes at once, use [`together`](#two-or-more-at-once).
+- There is one atmosphere per page. Calling `start` again replaces it, unless the new one is outside its dates. For several scenes at once, use [`together`](#two-or-more-at-once), and for one after another, [`byHour`](#through-the-day).
 - Moving the pointer stirs the air, and a click or tap on an empty spot sends a puff.
-- On touch screens it moves with the page while you scroll, so it does not trail behind your finger. With a mouse, nearer pieces move more than far ones.
+- On touch screens it moves with the page while you scroll, so it does not trail behind your finger. The tint does too, so a light header that stays at the top can show pale patches where something dark passes under it. Give that header a `z-index` of 41 or more to keep it above the scene. With a mouse, nearer pieces move more than far ones.
 - It pauses while the tab is hidden, and draws fewer particles on slow devices.
 - After `stop`, only a visitor's saved choice stays, under `seasonal-atmosphere` in local storage.
 - On a server, `start` does nothing.
@@ -175,7 +201,7 @@ To match the button to your site, set any of these CSS variables: `--atmosphere-
 
 - It covers the whole page. It cannot run inside one section.
 - There are no settings for colours or wind. The scenes adapt to your page.
-- It does not choose a season, or follow the weather. You choose the scene and the dates.
+- It does not choose a season, or follow the weather or the sunset. You choose the scenes, the dates and the hours.
 
 ## Browsers
 

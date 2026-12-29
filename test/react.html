@@ -10,12 +10,13 @@
   import { createElement, createRoot, StrictMode } from 'react';
   import { Atmosphere } from 'seasonal-atmosphere/react.js';
   import { leaves } from 'seasonal-atmosphere/leaves.js';
+  import { byHour } from 'seasonal-atmosphere/by-hour.js';
   import { snow } from 'seasonal-atmosphere/snow.js';
   import { together } from 'seasonal-atmosphere/together.js';
   const root = createRoot(document.getElementById('root'));
   // Every call builds new scene lists, as a parent component does when it renders again.
   const component = (name, props) => createElement(Atmosphere, { key: name, scene: scenes[name](), ...props });
-  const scenes = { leaves: () => leaves(), snow: () => snow(), both: () => [leaves(), snow()], pair: () => together(leaves(), snow()) };
+  const scenes = { leaves: () => leaves(), snow: () => snow(), both: () => [leaves(), snow()], pair: () => together(leaves(), snow()), day: () => byHour({ 0: leaves(), 12: together(leaves(), snow()) }) };
   Object.assign(window, {
     leaves,
     show: (name, props) => root.render(name && createElement(StrictMode, null, component(name, props))),

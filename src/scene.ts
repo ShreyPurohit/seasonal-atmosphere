@@ -76,6 +76,21 @@ export interface Mix extends Scene {
   readonly parts: readonly SceneDefinition[];
 }
 
+/** Different scenes through the day, made by `byHour`. Internal too. */
+export interface Day extends Scene {
+  /** Each hour at which something changes, in order, and what shows from then on. */
+  readonly hours: readonly (readonly [hour: number, parts: readonly SceneDefinition[]])[];
+}
+
+/** What a scene is made of. A whole day cannot be part of something else. */
+export function partsOf(scene: Scene): readonly SceneDefinition[] {
+  if ('hours' in scene) {
+    console.warn('seasonal-atmosphere: byHour cannot go inside together or another byHour, so it is left out. Put together inside byHour instead.');
+    return [];
+  }
+  return 'parts' in scene ? (scene as Mix).parts : [scene as SceneDefinition];
+}
+
 /** Scenes are told apart by id, so a second one with the same id is left out. */
 export function once<S extends Scene>(scenes: readonly S[]): S[] {
   return scenes.filter((scene, i) => {

@@ -8,6 +8,7 @@ import type { petals as Petals } from '../src/petals.js';
 import type { rain as Rain } from '../src/rain.js';
 import type { snow as Snow } from '../src/snow.js';
 import type { together as Together } from '../src/together.js';
+import type { byHour as ByHour } from '../src/by-hour.js';
 
 declare global {
   interface Window {
@@ -19,6 +20,7 @@ declare global {
     rain: typeof Rain;
     snow: typeof Snow;
     together: typeof Together;
+    byHour: typeof ByHour;
     weather: AtmosphereHandle;
     /** Everything still able to run or hold on to the page. */
     left(): string[];

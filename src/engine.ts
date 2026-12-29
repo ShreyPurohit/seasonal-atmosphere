@@ -3,7 +3,7 @@ import { addControls, CONTROL_CSS, type Wanted } from './controls.js';
 import { inSeason } from './dates.js';
 import { clamp, mix, smooth } from './math.js';
 import { HOST, readPage, type PageMap } from './page.js';
-import { once, type Mix, type Particle, type Scene, type SceneDefinition, type View } from './scene.js';
+import { once, partsOf, type Day, type Particle, type Scene, type SceneDefinition, type View } from './scene.js';
 import type { Sky } from './sky.js';
 
 export interface StartOptions {
@@ -33,15 +33,29 @@ const CANVAS_CSS = `.sheet{position:absolute;top:0;left:0;overflow:hidden;overfl
 const AMOUNTS = ['light', 'medium', 'heavy'];
 const DENSITY = [0.45, 1, 1.7];
 const KEY = 'seasonal-atmosphere';
-const FADE_IN = 3, FADE_OUT = 0.7; // seconds
+const FADE_IN = 3, FADE_OUT = 0.7, MELT = 6; // seconds. A change by the clock is slow: nobody asked for it, so it should not startle
 
-/** A scene that is showing. There are several after `together`. */
+/** A scene that is showing. There are several after `together`, and while one melts into another. */
 interface Part {
   scene: SceneDefinition;
   art: unknown;
   particles: Particle[];
+  melt: Melt;
 }
-const partsOf = (scene: Scene) => ('parts' in scene ? (scene as Mix).parts : [scene as SceneDefinition]);
+/** How far something is there, from 0 to 1, and whether it is to stay. */
+interface Melt {
+  level: number;
+  stays: boolean;
+}
+const NONE: readonly SceneDefinition[] = [];
+/** What a scene shows at this moment. The last hours of a day run on past midnight. */
+function partsNow(scene: Scene | undefined) {
+  if (!scene) return NONE;
+  if (!('hours' in scene)) return partsOf(scene);
+  const { hours } = scene as Day, hour = new Date().getHours();
+  return (hours.filter(([h]) => h <= hour).pop() ?? hours[hours.length - 1])[1];
+}
+const isEmpty = (scene: Scene) => ('hours' in scene ? !(scene as Day).hours.some(([, parts]) => parts.length) : !partsOf(scene).length);
 
 /** Where the running atmosphere is kept: on the page itself, so that a second copy of this package finds it too. */
 const RUNNING: unique symbol = Symbol.for('seasonal-atmosphere') as never;
@@ -56,7 +70,7 @@ export function start(scenes: Scene | readonly Scene[], options: StartOptions = 
   if (typeof document === 'undefined') return nothing; // on a server
   if (!inSeason(options.from, options.to)) return nothing;
   void here[RUNNING]?.stop();
-  return run(once<Scene>(Array.isArray(scenes) ? scenes : [scenes]).filter((s) => partsOf(s).length), options);
+  return run(once<Scene>(Array.isArray(scenes) ? scenes : [scenes]).filter((s) => !isEmpty(s)), options);
 }
 
 function load(scenes: readonly Scene[]): Partial<Wanted> {
@@ -132,9 +146,11 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     amount: kept.amount ?? Math.max(0, AMOUNTS.indexOf(amount)),
   };
   let now: Wanted = { scene: null, amount: 1 };
-  let playing: Part[] = [], sky: Sky | undefined;
+  let playing: Part[] = [], current = NONE; // `current` is what is meant to show, once nothing melts any more
+  const tints = new Map<Sky, Melt>(); // one, or two while one melts into the other
   const art = new Map<SceneDefinition, unknown>();
-  let painting = false;
+  let painting = false, melting = false, preparing = false, turn = 0, clock: ReturnType<typeof setTimeout> | undefined;
+  const byClock = scenes.some((s) => 'hours' in s);
   let panel: ReturnType<typeof addControls> | undefined;
 
   let W = 0, H = 0, scale = 1, page: PageMap;
@@ -176,7 +192,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   }
 
   /** Two scenes together have 70% each of what they have alone, three have 58%, and so on: fuller than one, but never crowded. */
-  const goal = ({ scene }: Part) => Math.max(1, Math.round(((scene.count(W, H - 2 * pad) * H) / (H - 2 * pad)) * DENSITY[now.amount] * share / Math.sqrt(playing.length)));
+  const goal = (scene: SceneDefinition) => Math.max(1, Math.round(((scene.count(W, H - 2 * pad) * H) / (H - 2 * pad)) * DENSITY[now.amount] * share / Math.sqrt(current.length)));
   function quietAt(p: Particle) {
     const y = p.y + scroll;
     let q = page.quiet(p.x, y);
@@ -195,8 +211,8 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     p.light = lightAt(p, scene);
     p.quiet = quietAt(p);
   }
-  function fill(part: Part) {
-    const { scene } = part, n = goal(part), rnd = Math.random;
+  function fill(part: Part, n = goal(part.scene)) {
+    const { scene } = part, rnd = Math.random;
     const particles = part.particles = Array.from({ length: n }, (_, i) => {
       const p = scene.make((i + rnd()) / n, i, rnd) as Particle;
       p.x = rnd() * W;
@@ -244,7 +260,10 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
       p.y *= sy;
     }
     readNow();
-    if (wide) for (const part of playing) if (goal(part) !== part.particles.length) fill(part);
+    if (wide) {
+      if (melting) melted();
+      for (const part of playing) if (goal(part.scene) !== part.particles.length) fill(part);
+    }
     draw(0); // resizing empties the canvas, so redraw at once
   }
 
@@ -306,15 +325,16 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     const arrive = smooth(0, 1, shown);
     if (glued) canvas.style.transform = `translateY(${scroll}px)`;
     const view: View = { sheet, page, scroll, width: W, height: H, pad, scale, arrive, dt };
-    sky?.draw(view);
-    for (const { scene, art, particles } of playing) {
+    for (const [sky, { level }] of tints) sky.draw({ ...view, arrive: arrive * smooth(0, 1, level) });
+    playing.forEach(({ scene, art, particles, melt }, i) => {
+      const there = arrive * smooth(0, 1, melt.level);
       for (const p of particles) {
-        const a = arrive * p.alpha * mix(scene.thin, 1, p.density);
+        const a = there * p.alpha * mix(scene.thin, 1, p.density);
         if (a > 0.015) scene.draw(g!, p, a, art, view);
       }
       g!.globalAlpha = 1;
-      scene.over?.(g!, art, view);
-    }
+      if (playing[i + 1]?.scene !== scene) scene.over?.(g!, art, view);
+    });
   }
 
   /** Below about 27 frames a second, let one particle in five go, down to two fifths of them. */
@@ -337,10 +357,8 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
 
   const settled = () => !stopping && want.scene === now.scene && want.amount === now.amount;
 
-  /** The old scene has faded out: bring in the new one. */
-  async function swap() {
-    painting = true;
-    const next = { ...want }, found = scenes.find((s) => s.id === next.scene), coming = found ? partsOf(found) : [];
+  /** Paints the artwork that is still missing. */
+  async function prepare(coming: readonly SceneDefinition[]) {
     for (const scene of coming) {
       if (art.has(scene)) continue;
       // Painting is split into short slices so the page never stalls.
@@ -359,27 +377,108 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
       if (signal.aborted) return; // stopped while painting
       art.set(scene, picture);
     }
-    sky?.hide();
-    sky = undefined;
-    now = next;
-    playing = coming.map((scene) => {
-      let its = art.get(scene) as { sky?: Sky };
-      if (its.sky) { // two tints would darken the page twice, so all of them use the first one
-        sky ??= its.sky;
-        its = { ...its, sky };
+  }
+
+  /** Puts scenes in the air. Whatever already plays and stays keeps moving; the rest melts in or away. */
+  function bring(coming: readonly SceneDefinition[]) {
+    current = coming;
+    for (const { melt } of playing) melt.stays = false;
+    for (const melt of tints.values()) melt.stays = false;
+    const sky = coming.map((s) => (art.get(s) as { sky?: Sky }).sky).find(Boolean); // two tints would darken the page twice, so all of them use the first one
+    const start = () => ({ level: melting ? 0 : 1, stays: true });
+    if (sky) tints.set(sky, { ...start(), ...tints.get(sky), stays: true });
+    for (const scene of coming) {
+      const its = art.get(scene) as { sky?: Sky }, mine = its.sky ? { ...its, sky } : its;
+      const old = playing.find((p) => p.scene === scene), n = goal(scene), have = old?.particles.length ?? 0;
+      if (old) {
+        old.art = mine;
+        old.melt.stays = true;
+        if (have > n) { // too many now that it is not alone: an even share of them goes
+          const goes = (_: Particle, i: number) => Math.floor(((i + 1) * n) / have) === Math.floor((i * n) / have);
+          playing.push({ scene, art: mine, particles: old.particles.filter(goes), melt: { level: old.melt.level, stays: false } });
+          old.particles = old.particles.filter((p, i) => !goes(p, i));
+        }
       }
-      return { scene, art: its, particles: [] };
-    });
-    playing.sort((a, b) => Number(!!b.scene.over) - Number(!!a.scene.over));
+      if (have < n) {
+        const part: Part = { scene, art: mine, particles: [], melt: start() };
+        fill(part, n - have);
+        playing.push(part);
+      }
+    }
+    // Scenes that wipe the canvas come first, and the parts of one scene stay side by side.
+    const place = ({ scene }: Part) => (scene.over ? 0 : 100) + playing.findIndex((p) => p.scene === scene);
+    playing = playing.map((p) => [place(p), p] as const).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+  }
+
+  /** The change is over: let go of what has left, and join up what belongs together. */
+  function melted() {
+    melting = false;
+    const all = playing.filter((p) => p.melt.stays);
+    playing = all.filter((p, i) => all.findIndex((o) => o.scene === p.scene) === i);
+    for (const p of playing) {
+      p.particles = all.filter((o) => o.scene === p.scene).flatMap((o) => o.particles).sort((a, b) => a.z - b.z);
+      p.melt.level = 1;
+    }
+    for (const [sky, melt] of tints) {
+      if (melt.stays) melt.level = 1;
+      else {
+        sky.hide();
+        tints.delete(sky);
+      }
+    }
+    canvas.hidden = !playing.length;
+  }
+
+  /** The old scene has faded out: bring in the new one. */
+  async function swap() {
+    painting = true;
+    melting = preparing = false;
+    turn++; // a change by the clock that is still being painted is out of date now
+    const next = { ...want }, coming = partsNow(scenes.find((s) => s.id === next.scene));
+    await prepare(coming);
+    if (signal.aborted) return;
+    now = next;
+    playing = [];
+    for (const sky of tints.keys()) sky.hide();
+    tints.clear();
     shown = 0;
     painting = false;
-    canvas.hidden = !playing.length;
-    if (playing.length) {
+    canvas.hidden = !coming.length;
+    if (coming.length) {
       size();
       readNow();
-      playing.forEach(fill);
     }
+    bring(coming);
     resume();
+    onTheHour();
+  }
+
+  /** Looks at the clock, at least once a minute, since it may be set anew or have slept. When it is time, one scene melts into the next. */
+  function onTheHour() {
+    if (!byClock || signal.aborted) return;
+    clearTimeout(clock);
+    timers.delete(clock!);
+    label();
+    if (document.hidden || stopping) return;
+    const d = new Date();
+    clock = later(onTheHour, Math.min(60_000, 3_600_000 - (d.getMinutes() * 60 + d.getSeconds()) * 1000 - d.getMilliseconds()));
+    if (melting || preparing || painting || !settled()) return;
+    const coming = partsNow(scenes.find((s) => s.id === want.scene));
+    if (coming.length === current.length && coming.every((s, i) => s === current[i])) return;
+    if (!playing.length) return void swap(); // out of an empty hour, a scene arrives as usual
+    preparing = true;
+    const mine = ++turn;
+    void prepare(coming).then(() => {
+      if (signal.aborted || mine !== turn) return;
+      preparing = false;
+      melting = true;
+      bring(coming);
+    });
+  }
+
+  function label() {
+    const found = scenes.find((s) => s.id === want.scene), names = partsNow(found).map((s) => s.label).join(' + ');
+    panel?.show(want, names || found?.label, scenes.length === 1 && !partsNow(scenes[0]).length);
   }
 
   function loop(at: number) {
@@ -391,15 +490,27 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     if (!page.covers(scrollY, glued ? innerHeight * 0.9 : 0) && performance.now() - lastRead > (glued ? 150 : 250)) readNow();
     shown = clamp(shown + (settled() ? real / FADE_IN : -real / FADE_OUT), 0, 1); // timed by the clock, so slow devices are not left waiting
     if (tick % 30 === 0) measure();
+    if (melting) {
+      let busy = false;
+      const part = Math.min(real, 0.25) / MELT; // a computer that wakes up still shows the whole change
+      for (const melt of [...playing.map((p) => p.melt), ...tints.values()]) {
+        melt.level = clamp(melt.level + (melt.stays ? part : -part), 0, 1);
+        busy ||= melt.level !== Number(melt.stays);
+      }
+      if (!busy) {
+        melted();
+        onTheHour();
+      }
+    }
     const dt = Math.min(real, 0.1);
     step(dt, moved);
     draw(dt);
     keepUp(real);
-    if (settled() || shown > 0) return;
+    if (playing.length && (settled() || shown > 0)) return;
     cancelAnimationFrame(frame);
     frame = 0;
     if (stopping) remove();
-    else void swap();
+    else if (!settled()) void swap();
   }
   function resume() {
     cancelAnimationFrame(frame);
@@ -424,7 +535,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
         }
       }
     }
-    panel?.show(want);
+    label();
     if (!frame) resume();
   }
 
@@ -457,7 +568,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     (glued ? sheet : root).append(canvas);
     if (controls) {
       panel = addControls(root, scenes, signal, set, () => (gust = 1));
-      panel.show(want);
+      label();
     }
     size();
     document.body.append(host);
@@ -480,7 +591,10 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
       if (e.detail && !on?.closest(`a,button,input,select,textarea,label,dialog,[${HOST}]`)) puff(e.clientX, e.clientY + pad);
     }, { signal });
     document.addEventListener('load', read, { capture: true, signal }); // pictures that arrive late
-    document.addEventListener('visibilitychange', resume, { signal });
+    document.addEventListener('visibilitychange', () => {
+      resume();
+      onTheHour();
+    }, { signal });
     void document.fonts?.ready.then(read);
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', read, { signal });
     calm.addEventListener('change', () => {
@@ -504,6 +618,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
       themed.disconnect();
     });
     resume();
+    onTheHour();
   }
 
   here[RUNNING] = atmosphere;

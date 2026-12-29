@@ -102,13 +102,15 @@ export function addControls(
 
   return {
     remove: () => box.remove(),
-    show(want: Wanted) {
+    /** `name` is what shows now. `away` hides the button, while there is nothing it could change. */
+    show(want: Wanted, name = 'Effects off', away = false) {
+      box.hidden = away;
       for (const c of choices) {
         c.input.checked = c.chosen(want);
         c.input.disabled = c.amount && !want.scene;
       }
       blow.disabled = !want.scene;
-      word.textContent = scenes.find((s) => s.id === want.scene)?.label ?? 'Effects off';
+      word.textContent = name;
     },
   };
 }

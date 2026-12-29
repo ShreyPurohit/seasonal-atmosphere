@@ -1,4 +1,4 @@
-import { once, type Mix, type Scene, type SceneDefinition } from './scene.js';
+import { once, partsOf, type Mix, type Scene } from './scene.js';
 
 const made: { from: readonly Scene[]; scene: Scene }[] = [];
 
@@ -12,7 +12,7 @@ export function together(...from: readonly Scene[]): Scene {
   // The same scenes give the same result, so React sees no change when it renders again.
   const known = made.find((m) => m.from.length === from.length && m.from.every((s, i) => s === from[i]));
   if (known) return known.scene;
-  const parts = once((from as readonly (SceneDefinition | Mix)[]).flatMap((s) => ('parts' in s ? s.parts : s)));
+  const parts = once(from.flatMap(partsOf));
   const mix: Mix = { id: parts.map((s) => s.id).join('+'), label: parts.map((s) => s.label).join(' + '), parts };
   const scene = parts.length === 1 ? parts[0] : mix;
   made.push({ from, scene });

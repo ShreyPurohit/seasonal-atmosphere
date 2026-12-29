@@ -40,6 +40,29 @@
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
   .away { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 
+  /* Stays at the top, so every part of the page is one click away. On phones a button opens the links. */
+  [id] { scroll-margin-top: 64px }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
+  .top { position: sticky; top: 0; z-index: 10; background: var(--paper); border-bottom: 1px solid var(--line) }
+  @media (pointer: coarse) { .top { z-index: 41 } } /* there the tint lies on the page and would show through, so the header goes above it */
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px }
+  .name { flex: none; font-family: var(--display); font-size: 19px }
+  .top ul { display: flex; gap: 2px; padding: 0; margin: 0 -10px 0 0; list-style: none }
+  .top li { flex: none; margin: 0 }
+  .top li a { display: grid; align-items: center; min-height: 48px; padding: 0 10px; font-size: 15px; color: var(--soft); text-decoration: none; border-bottom: 3px solid transparent }
+  .top li a:hover { color: var(--ink) }
+  .top li a[aria-current] { color: var(--ink); border-color: var(--accent) }
+  .top :focus-visible { outline-offset: -3px }
+  .menu { display: none; min-height: 48px; margin-right: -12px; padding: 0 12px; font: inherit; font-size: 16px; color: inherit; background: none; border: 0; cursor: pointer }
+  .menu::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 2px 3px 9px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg) }
+  .menu[aria-expanded=true]::after { margin-bottom: -2px; transform: rotate(225deg) }
+  @media (max-width: 900px) {
+    .menu { display: block }
+    .top ul { display: none; position: absolute; top: 100%; left: 0; right: 0; margin: 0; padding: 6px clamp(10px, calc(5vw - 10px), 46px) 14px; max-height: calc(100vh - 49px); overflow-y: auto; background: var(--paper); border-bottom: 1px solid var(--line); box-shadow: 0 14px 24px #0003 }
+    .menu[aria-expanded=true] + ul { display: grid }
+    .top li a { font-size: 17px; border-bottom: 0; border-left: 3px solid transparent }
+  }
+
   .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 29rem); gap: 28px clamp(40px, 7vw, 104px); align-items: start; padding-top: clamp(28px, 9vh, 88px); padding-bottom: clamp(56px, 12vh, 120px) }
   .hero h1 { max-width: 13em }
   .lead { margin: 14px 0 0; color: var(--soft); max-width: 44ch }
@@ -100,7 +123,18 @@
   .do button { min-height: 44px; padding: 0 16px; font: inherit; color: inherit; background: none; border: 1px solid var(--soft); border-radius: 6px; cursor: pointer }
   li { max-width: 62ch; margin-bottom: .5em }
   ul { padding-left: 1.2em; margin: 0 }
-  footer { padding: 0 0 120px }
+  .clock { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: 18px 0 0 }
+  .clock b { font-size: 34px; line-height: 1.2; font-variant-numeric: tabular-nums }
+  #time { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--accent); cursor: pointer }
+  .hours { display: flex; justify-content: space-between; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums }
+  #know { padding-bottom: clamp(48px, 9vh, 96px) }
+  footer { border-top: 1px solid var(--line); padding: 36px 0 104px } /* room for the visitor button below */
+  footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 40px }
+  footer p { margin: 0 }
+  .by { font-family: var(--display); font-size: 21px }
+  footer ul { display: flex; flex-wrap: wrap; gap: 0 28px; padding: 0; list-style: none }
+  footer li { margin: 0 }
+  footer li a { display: grid; align-items: center; min-height: 44px; text-underline-offset: 3px }
 
   @media (max-width: 900px) {
     .hero, .two { grid-template-columns: minmax(0, 1fr) }
@@ -125,12 +159,32 @@
   "seasonal-atmosphere/petals": "./dist/petals.js",
   "seasonal-atmosphere/leaves": "./dist/leaves.js",
   "seasonal-atmosphere/rain": "./dist/rain.js",
-  "seasonal-atmosphere/together": "./dist/together.js"
+  "seasonal-atmosphere/together": "./dist/together.js",
+  "seasonal-atmosphere/by-hour": "./dist/by-hour.js"
 } }
 </script>
 
+<header class="top">
+  <div class="wrap">
+    <span class="name">Seasonal Atmosphere</span>
+    <nav aria-label="On this page">
+      <button class="menu" type="button" aria-expanded="false" aria-controls="parts">Menu</button>
+      <ul id="parts">
+        <li><a href="#try">Try it</a></li>
+        <li><a href="#scenes">Scenes</a></li>
+        <li><a href="#day">Through the day</a></li>
+        <li><a href="#visitors">For visitors</a></li>
+        <li><a href="#options">Options</a></li>
+        <li><a href="#stop-it">Stop it</a></li>
+        <li><a href="#know">Know first</a></li>
+        <li><a href="https://github.com/ShreyPurohit/seasonal-atmosphere">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
 <main>
-  <div class="wrap hero">
+  <div class="wrap hero" id="try">
     <div>
       <h1>Snow, petals, fireflies and more for your website</h1>
       <p class="lead">They move over the whole page but keep clear of your words, and visitors can switch them off.</p>
@@ -196,7 +250,7 @@ start(leaves(), {
     </div>
   </div>
 
-  <section>
+  <section id="scenes">
     <div class="wrap">
       <h2>Which scene suits your page</h2>
       <table class="cards">
@@ -214,7 +268,33 @@ start(leaves(), {
     </div>
   </section>
 
-  <section class="band">
+  <section id="day">
+    <div class="wrap two">
+      <div>
+        <h2>Let it change through the day</h2>
+        <p>Give each scene an hour. Visitors see the one for their own time of day, and it melts into the next while the page is open.</p>
+        <p class="clock"><b id="hour">06:00</b><span id="shows">Petals</span></p>
+        <input id="time" type="range" min="0" max="1439" step="1" value="360" aria-label="Time of day">
+        <div class="hours" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+        <div class="do"><button type="button" id="play">Play a day in one minute</button></div>
+      </div>
+      <div class="panel" style="align-self:start"><pre tabindex="0" aria-label="Code for a day">import { start } from 'seasonal-atmosphere';
+import { byHour } from 'seasonal-atmosphere/by-hour';
+import { dandelion } from 'seasonal-atmosphere/dandelion';
+import { fireflies } from 'seasonal-atmosphere/fireflies';
+import { petals } from 'seasonal-atmosphere/petals';
+import { together } from 'seasonal-atmosphere/together';
+
+start(byHour({
+  6: petals(),
+  10: dandelion(),
+  18: together(petals(), fireflies()),
+  22: fireflies(), // through the night
+}));</pre></div>
+    </div>
+  </section>
+
+  <section class="band" id="visitors">
     <div class="wrap two">
       <div>
         <h2>It reads the page underneath</h2>
@@ -228,7 +308,7 @@ start(leaves(), {
     </div>
   </section>
 
-  <section>
+  <section id="options">
     <div class="wrap">
       <h2>Options</h2>
       <table class="cards">
@@ -244,7 +324,7 @@ start(leaves(), {
     </div>
   </section>
 
-  <section>
+  <section id="stop-it">
     <div class="wrap two">
       <div>
         <h2>Take it off again</h2>
@@ -268,18 +348,29 @@ function stopWeather() {
     </div>
   </section>
 
-  <footer class="wrap">
+  <section class="wrap" id="know">
     <h2>What to know first</h2>
     <ul>
-      <li>It adds 9 to 11 KB to your site, compressed, with one scene.</li>
+      <li>It adds 11 to 13 KB to your site, compressed, with one scene.</li>
       <li>It covers the whole page. It cannot run inside one section.</li>
       <li>It is tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in Next.js 16. All six scenes were also checked by hand in Chrome on an Android phone. It has not been tested on an iPhone, in Safari or Edge themselves, or with a screen reader yet.</li>
     </ul>
-  </footer>
+  </section>
 </main>
+
+<footer>
+  <div class="wrap">
+    <p class="by">Made by Shrey Purohit</p>
+    <ul>
+      <li><a href="https://shreypurohit.vercel.app/">About me and my other projects</a></li>
+      <li><a href="https://github.com/ShreyPurohit">My GitHub</a></li>
+    </ul>
+  </div>
+</footer>
 
 <script type="module">
   import { start } from 'seasonal-atmosphere';
+  import { byHour } from 'seasonal-atmosphere/by-hour';
   import { dandelion } from 'seasonal-atmosphere/dandelion';
   import { fireflies } from 'seasonal-atmosphere/fireflies';
   import { leaves } from 'seasonal-atmosphere/leaves';
@@ -333,10 +424,57 @@ function stopWeather() {
     $('where').textContent = where[kind];
     if (now === running && !again) return;
     running = now;
+    endDay();
     // Nothing is remembered here: a visitor who chose Off would otherwise find that no scene on this page starts.
     weather = start(together(...parts.map((p) => scenes[p.name].make({ background: p.background }))), { remember: false });
     $('state').textContent = '';
   }
+
+  // A day in fast forward. While it plays, this page tells the package a time of our own.
+  const RealDate = Date, clock = (m) => [m / 60, m % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
+  let minutes = 360, playing, inDay = false;
+  function endDay() {
+    clearInterval(playing);
+    playing = undefined;
+    inDay = false;
+    window.Date = RealDate;
+    $('play').textContent = 'Play a day in one minute';
+  }
+  function showTime(at) {
+    minutes = at;
+    const hour = Math.floor(at / 60), night = hour >= 18 || hour < 6;
+    $('time').value = at;
+    $('time').setAttribute('aria-valuetext', clock(at));
+    $('hour').textContent = clock(at);
+    $('shows').textContent = hour >= 22 || hour < 6 ? 'Fireflies' : hour >= 18 ? 'Petals + Fireflies' : hour >= 10 ? 'Dandelion' : 'Petals';
+    choose('tone', night ? 'dark' : 'light'); // the page gets dark in the evening too
+    if (document.documentElement.dataset.theme !== chosen('tone')) document.documentElement.dataset.theme = chosen('tone');
+    window.Date = class extends RealDate { constructor(...a) { a.length ? super(...a) : super(2027, 4, 10, hour, at % 60); } };
+    if (!inDay) {
+      inDay = true;
+      running = undefined;
+      weather = start(byHour({ 6: petals(), 10: dandelion(), 18: together(petals(), fireflies()), 22: fireflies() }), { remember: false });
+      $('state').textContent = '';
+    }
+    document.dispatchEvent(new Event('visibilitychange')); // it looks at the clock again
+  }
+  $('time').oninput = () => showTime(Number($('time').value));
+  $('play').onclick = () => {
+    if (playing) {
+      clearInterval(playing);
+      playing = undefined;
+      $('play').textContent = 'Play on';
+      return;
+    }
+    $('play').textContent = 'Pause';
+    let last = performance.now();
+    showTime(minutes);
+    playing = setInterval(() => {
+      const now = performance.now();
+      showTime((minutes + (now - last) * 0.024) % 1440);
+      last = now;
+    }, 200);
+  };
 
   // Open with the scene for today, if there is one.
   const day = new Date(), today = `${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
@@ -363,7 +501,34 @@ function stopWeather() {
     });
   }
 
+  // Marks the part of the page you are in.
+  const links = [...document.querySelectorAll('.top a[href^="#"]')], places = links.map((a) => document.querySelector(a.hash));
+  let here;
+  function mark() {
+    const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 2; // the last parts are too short to reach the top, so there the link that was clicked decides
+    const asked = links.findIndex((a, i) => a.hash === location.hash && places[i].getBoundingClientRect().top > 0);
+    const link = links[end ? (asked < 0 ? links.length - 1 : asked) : Math.max(0, places.findLastIndex((p) => p.getBoundingClientRect().top < innerHeight * 0.35))];
+    if (link === here) return;
+    here?.removeAttribute('aria-current');
+    here = link;
+    here.setAttribute('aria-current', 'location');
+  }
+  const menu = document.querySelector('.menu'), open = (on) => menu.setAttribute('aria-expanded', on);
+  menu.onclick = () => open(menu.getAttribute('aria-expanded') !== 'true');
+  $('parts').onclick = (e) => { if (e.target.closest('a')) open(false); };
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.top nav')) open(false); });
+  document.addEventListener('keydown', (e) => { // on the page, since Safari does not focus a button that is tapped
+    if (e.key !== 'Escape' || menu.getAttribute('aria-expanded') !== 'true') return;
+    open(false);
+    menu.focus();
+  });
+  document.querySelector('.top nav').addEventListener('focusout', (e) => { if (e.relatedTarget && !e.relatedTarget.closest('.top nav')) open(false); });
+  addEventListener('scroll', mark, { passive: true });
+  addEventListener('resize', mark);
+  mark();
+
   const stop = async (options) => {
+    endDay();
     await weather.stop(options);
     const left = document.querySelectorAll('[data-seasonal-atmosphere]').length;
     $('state').textContent = left ? 'Something is still running.' : 'Stopped. Nothing is left on the page.';

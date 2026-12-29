@@ -103,7 +103,8 @@ export function readPage(reach: number, end: number, scrolls: boolean): PageMap 
   const pictures: [number, number, number, number][] = [], range = document.createRange();
   const far = (r: DOMRect) => r.bottom + dy < -40 || r.top + dy > H + 40;
 
-  const visit = (n: Node, large: boolean, faint: boolean, dark: boolean) => {
+  const above: (() => void)[] = []; // what stays on the screen lies over the rest, wherever it is written, so it is read last
+  const visit = (n: Node, large: boolean, faint: boolean, dark: boolean, now = false) => {
     if (n.nodeType === 3) {
       if (!(n as Text).data.trim()) return;
       range.selectNodeContents(n);
@@ -118,8 +119,13 @@ export function readPage(reach: number, end: number, scrolls: boolean): PageMap 
     if (s.display === 'none' || s.visibility === 'hidden') return;
     const r = e.getBoundingClientRect(), body = e === document.body;
     const before = stays, fills = r.width > W * 0.9 && r.height > view * 0.9;
+    const stuck = s.position === 'fixed' || (s.position === 'sticky' && scrollY > 0 && Math.abs(r.top - parseFloat(s.top)) < 1);
+    if (stuck && !now && !stays && !fills && !(parseInt(s.zIndex) < 0)) {
+      above.push(() => visit(n, large, faint, dark, true));
+      return;
+    }
     // A map that stays in use while the page scrolls must not hold what stays behind on the screen.
-    if (scrolls && (s.position === 'fixed' || (s.position === 'sticky' && scrollY > 0 && Math.abs(r.top - parseFloat(s.top)) < 1))) stays = fills ? 2 : 1;
+    if (scrolls && stuck) stays = fills ? 2 : 1;
     if (stays && (r.bottom < 0 || r.top > view)) {
       stays = before;
       return;
@@ -164,6 +170,7 @@ export function readPage(reach: number, end: number, scrolls: boolean): PageMap 
     tone.fillRect(0, 0, W, H);
   }
   visit(document.body, false, false, isDark(root));
+  for (const read of above) read(); // may grow while it runs
 
   const grid = (g: CanvasRenderingContext2D, value: (d: Uint8ClampedArray, i: number) => number) => {
     const d = g.getImageData(0, 0, w, h).data, out = new Float32Array(w * h);

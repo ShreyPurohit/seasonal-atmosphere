@@ -4,7 +4,7 @@ import { hosts, load, nothingLeft, setMonth, showing, test } from './helpers.js'
 
 declare global {
   interface Window {
-    show(name: 'leaves' | 'snow' | 'both' | 'pair' | null, props?: Partial<AtmosphereProps>): void;
+    show(name: 'leaves' | 'snow' | 'both' | 'pair' | 'day' | null, props?: Partial<AtmosphereProps>): void;
     showAll(...list: ['leaves' | 'snow', Partial<AtmosphereProps>?][]): void;
   }
 }
@@ -20,7 +20,7 @@ test('React: one atmosphere in strict mode, none after unmounting', async ({ pag
   await nothingLeft(page);
 });
 
-for (const name of ['both', 'pair'] as const) test(`React: rendering again keeps the scene, changing it starts the new one (${name})`, async ({ page }) => {
+for (const name of ['both', 'pair', 'day'] as const) test(`React: rendering again keeps the scene, changing it starts the new one (${name})`, async ({ page }) => {
   await page.evaluate((n) => window.show(n), name);
   await showing(page);
   await page.evaluate(() => document.querySelector('[data-seasonal-atmosphere]')!.setAttribute('data-first', ''));

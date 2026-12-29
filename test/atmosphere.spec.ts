@@ -509,3 +509,30 @@ test('two copies of the package share one atmosphere', async ({ page }) => {
   await nothingLeft(page);
   expect(await page.evaluate(() => Object.getOwnPropertySymbols(window).filter((s) => s.description === 'seasonal-atmosphere').length)).toBe(0);
 });
+
+for (const position of ['sticky', 'fixed'] as const) {
+  test(`a ${position} header keeps its tint while something dark passes under it`, async ({ page, hasTouch }) => {
+    test.skip(hasTouch, 'there the tint lies on the page itself, so a header takes the tint of what is under it');
+    await page.evaluate((how) => {
+      const bar = document.createElement('header'), dark = document.createElement('div');
+      bar.style.cssText = `position:${how};top:0;left:0;width:100%;height:80px;background:#fff;z-index:2`;
+      dark.style.cssText = 'position:absolute;left:700px;top:300px;width:400px;height:600px;background:#0b1c24';
+      document.body.prepend(bar);
+      document.body.append(dark);
+      scrollTo(0, 500);
+      window.weather = window.start(window.snow(), { amount: 'light' });
+    }, position);
+    await showing(page);
+    await page.waitForTimeout(3200); // fully arrived
+    const light = await page.evaluate(async (data) => { // the middle one of the lightness values over the dark part, and beside it
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const g = Object.assign(document.createElement('canvas'), { width: 1200, height: 80 }).getContext('2d')!;
+      g.drawImage(img, 0, 0);
+      return [800, 300].map((x) => [...g.getImageData(x, 20, 200, 40).data].filter((_, i) => i % 4 === 0).sort((a, b) => a - b)[4000]);
+    }, (await page.screenshot({ clip: { x: 0, y: 0, width: 1200, height: 80 } })).toString('base64'));
+    expect(light[1]).toBeLessThan(240);
+    expect(Math.abs(light[0] - light[1])).toBeLessThan(6);
+  });
+}

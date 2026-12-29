@@ -1,6 +1,6 @@
 {
   "name": "seasonal-atmosphere",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Snow, rain, petals, leaves, dandelion seeds and fireflies that look as if they belong on your website, and keep clear of its words.",
   "keywords": [
     "snow",
@@ -63,6 +63,10 @@
     "./together": {
       "types": "./dist/together.d.ts",
       "default": "./dist/together.js"
+    },
+    "./by-hour": {
+      "types": "./dist/by-hour.d.ts",
+      "default": "./dist/by-hour.js"
     },
     "./react": {
       "types": "./dist/react.d.ts",
