@@ -60,7 +60,7 @@ function watch() {
   };
   pending('setTimeout', 'clearTimeout');
   pending('requestAnimationFrame', 'cancelAnimationFrame');
-  for (const name of ['ResizeObserver', 'MutationObserver'] as const) {
+  for (const name of ['ResizeObserver', 'MutationObserver', 'IntersectionObserver'] as const) {
     const Real = window[name] as any;
     (window as any)[name] = class extends Real {
       entry = { name };

@@ -2,7 +2,7 @@
 
 Bring your website to life, season by season.
 
-With a few lines of code, snow, rain, blossom petals, autumn leaves, dandelion seeds or fireflies move over the page as if they belong there. They keep clear of your words and change their shading over light and dark sections. Visitors can play with them, turn them down or switch them off.
+With a few lines of code, snow, rain, blossom petals, autumn leaves, dandelion seeds or fireflies move over the page as if they belong there. They keep clear of your words and change their shading over light and dark sections. They can cover the whole page or stay in one section. Visitors can play with them, turn them down or switch them off.
 
 **[Try all six scenes](https://shreypurohit.github.io/seasonal-atmosphere/)** in your browser.
 
@@ -19,7 +19,7 @@ import { leaves } from 'seasonal-atmosphere/leaves';
 start(leaves());
 ```
 
-Run it once, in the browser. It needs a build tool such as Vite, webpack or Next.js. Your site includes only the scenes you import, and with one scene that adds 11 to 13 KB of compressed JavaScript.
+Run it once, in the browser. It needs a build tool such as Vite, webpack or Next.js. Your site includes only the scenes you import, and with one scene that adds 13 to 15 KB of compressed JavaScript.
 
 **On light pages, snow, rain and fireflies also tint your background.** Turn that off with [`background: false`](#background).
 
@@ -57,7 +57,7 @@ Then place `<Season />` in your layout. It stays while visitors move between pag
 For several seasons, add one component for each, with its own dates.
 
 - In Next.js the `'use client'` file is needed. Using `<Atmosphere>` directly in a server page or layout stops with "Functions cannot be passed directly to Client Components".
-- One shows at a time: the last one mounted that is within its dates. When it is removed, the one before it returns.
+- One shows at a time in each place: the last one mounted that is within its dates. When it is removed, the one before it returns.
 - It takes the same options as `start`, as props. For several scenes, pass a list: `scene={[leaves(), petals()]}`.
 - It works with React 18 and 19. React is not needed for `start`.
 
@@ -162,6 +162,30 @@ start(byHour({
 - The result is a scene like any other, for React, with dates, or as one of the choices in a list. Only `together` cannot take it: put `together` inside `byHour`, as above.
 - To see one hour while you build, start its scene by itself. The [demo](https://shreypurohit.github.io/seasonal-atmosphere/) plays a whole day in a minute.
 
+### In one section
+
+To keep a scene inside one part of the page, name it with `in`:
+
+```js
+import { start } from 'seasonal-atmosphere';
+import { petals } from 'seasonal-atmosphere/petals';
+import { snow } from 'seasonal-atmosphere/snow';
+
+start(snow(), { in: '#winter' });
+start(petals(), { in: '#spring' });
+```
+
+- `in` takes a CSS selector or an element. A selector means the first element that it matches.
+- Each element can have a scene of its own, with its own options and dates. Starting again in the same element replaces what runs there.
+- If the element is not on the page yet, the scene waits for it. When a single-page site changes page, a selector finds the next match.
+- One visitor button works for all of them. It turns everything on or off, and changes the amount everywhere. Visitors choose between scenes only where a single one runs.
+- What falls comes and goes gently at the top and bottom of the element. A background tint fills the element and stops at its edge, round corners included.
+- A scene rests while its element is far off the screen. Several on the screen at once cost more than one, so two or three are plenty.
+- An element inside a box that scrolls by itself, such as a carousel, is not cut off at the edge of that box.
+- A scene over the whole page still covers every section, so use one or the other.
+
+In React, `in` also takes a ref: `<Atmosphere scene={snow()} in={hero} />`.
+
 ## Options
 
 | Option | Default | What it does |
@@ -169,16 +193,17 @@ start(byHour({
 | `amount` | `'medium'` | `'light'`, `'medium'` or `'heavy'` |
 | `controls` | `true` | A small visitor button for amount, a gust, and off, and for the scene if you pass several. If you turn it off, give visitors another way to stop the scene |
 | `remember` | `true` | Keeps the visitor's choice in their own browser. Ignored when `controls` is off |
+| `in` | The whole page | Keeps the scene inside [one section](#in-one-section): a CSS selector or an element |
 | `from`, `to` | All year | First and last day to show anything, as month and day: `from: '12-01', to: '02-28'` |
 
 **Dates** repeat every year and use the visitor's own calendar. Both days count, and a range can run over the new year. With only one of them, the range runs from 1 January or to 31 December. They are checked when the scene starts, so a page left open does not change season at midnight. A date in the wrong format shows nothing and leaves a warning in the console.
 
 ## What it does to your page
 
-- It adds one element at the end of `<body>`. Its layers lie over your page, with a `z-index` from 39 to 45, and never make the page longer. Clicks pass through them, apart from its own button.
+- It adds one element at the end of `<body>` for each scene you start. Its layers lie over your page, with a `z-index` from 39 to 45, and never make the page longer. Clicks pass through them, apart from its own button.
 - Snow, rain and fireflies tint light backgrounds, unless you turn that off. See [Background](#background).
 - It reads the position and colours of your content so that it can fade out near words, buttons and form fields. Nothing is sent anywhere.
-- There is one atmosphere per page. Calling `start` again replaces it, unless the new one is outside its dates. For several scenes at once, use [`together`](#two-or-more-at-once), and for one after another, [`byHour`](#through-the-day).
+- There is one atmosphere for the whole page, and one for each [section](#in-one-section). Calling `start` again replaces the one in the same place, unless the new one is outside its dates. For several scenes at once, use [`together`](#two-or-more-at-once), and for one after another, [`byHour`](#through-the-day).
 - Moving the pointer stirs the air, and a click or tap on an empty spot sends a puff.
 - On touch screens it moves with the page while you scroll, so it does not trail behind your finger. The tint does too, so a light header that stays at the top can show pale patches where something dark passes under it. Give that header a `z-index` of 41 or more to keep it above the scene. With a mouse, nearer pieces move more than far ones.
 - It pauses while the tab is hidden, and draws fewer particles on slow devices.
@@ -199,7 +224,6 @@ To match the button to your site, set any of these CSS variables: `--atmosphere-
 
 ## What it does not do
 
-- It covers the whole page. It cannot run inside one section.
 - There are no settings for colours or wind. The scenes adapt to your page.
 - It does not choose a season, or follow the weather or the sunset. You choose the scenes, the dates and the hours.
 

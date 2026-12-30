@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 await build({
   stdin: {
-    contents: `export { createElement, StrictMode, useEffect, useState, version } from 'react'; export { createRoot } from 'react-dom/client';`,
+    contents: `export { createElement, StrictMode, useEffect, useRef, useState, version } from 'react'; export { createRoot } from 'react-dom/client';`,
     resolveDir: import.meta.dirname,
   },
   bundle: true,

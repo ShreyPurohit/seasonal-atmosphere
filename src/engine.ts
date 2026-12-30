@@ -1,10 +1,11 @@
 import { patch, wind } from './air.js';
-import { addControls, CONTROL_CSS, type Wanted } from './controls.js';
+import { CONTROL_CSS, type Wanted } from './controls.js';
 import { inSeason } from './dates.js';
 import { clamp, mix, smooth } from './math.js';
-import { HOST, readPage, type PageMap } from './page.js';
+import { CELL, HOST, readPage, type PageMap } from './page.js';
 import { once, partsOf, type Day, type Particle, type Scene, type SceneDefinition, type View } from './scene.js';
 import type { Sky } from './sky.js';
+import { join, leave, load, refresh, type Member } from './visitor.js';
 
 export interface StartOptions {
   /** How much is in the air. Default: `medium`. */
@@ -19,6 +20,11 @@ export interface StartOptions {
    */
   from?: string;
   to?: string;
+  /**
+   * Keeps the scene inside one element: `in: '#hero'`, or the element itself. Default: the whole page.
+   * Each element can have a scene of its own. A selector means the first element that it matches, also when that appears later.
+   */
+  in?: string | Element;
 }
 
 export interface AtmosphereHandle {
@@ -29,10 +35,9 @@ export interface AtmosphereHandle {
   stop(options?: { fade?: boolean }): Promise<void>;
 }
 
-const CANVAS_CSS = `.sheet{position:absolute;top:0;left:0;overflow:hidden;overflow:clip;pointer-events:none}.sheet *{position:absolute;top:0;left:0;width:100%;height:100%}.air{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}.sheet .air{position:absolute;inset:0 auto auto 0;height:auto}.sky{z-index:39;overflow:hidden;mix-blend-mode:multiply}[hidden]{display:none!important}@media print{*{display:none!important}}`;
+const CANVAS_CSS = `.sheet{position:absolute;top:0;left:0;overflow:hidden;overflow:clip;pointer-events:none}.sheet *{position:absolute;top:0;left:0;width:100%;height:100%}.air{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}.sheet .air{position:absolute;inset:0 auto auto 0;height:auto}.sky{z-index:39;overflow:hidden;mix-blend-mode:multiply}.sheet.in{overflow:visible}.place{overflow:hidden;overflow:clip}[hidden]{display:none!important}@media print{*{display:none!important}}`;
 const AMOUNTS = ['light', 'medium', 'heavy'];
 const DENSITY = [0.45, 1, 1.7];
-const KEY = 'seasonal-atmosphere';
 const FADE_IN = 3, FADE_OUT = 0.7, MELT = 6; // seconds. A change by the clock is slow: nobody asked for it, so it should not startle
 
 /** A scene that is showing. There are several after `together`, and while one melts into another. */
@@ -59,33 +64,33 @@ const isEmpty = (scene: Scene) => ('hours' in scene ? !(scene as Day).hours.some
 
 /** Where the running atmosphere is kept: on the page itself, so that a second copy of this package finds it too. */
 const RUNNING: unique symbol = Symbol.for('seasonal-atmosphere') as never;
-const here = globalThis as { [RUNNING]?: AtmosphereHandle };
+const SECTIONS: unique symbol = Symbol.for('seasonal-atmosphere.sections') as never;
+const here = globalThis as { [RUNNING]?: AtmosphereHandle; [SECTIONS]?: WeakMap<Element, AtmosphereHandle> };
+/** Sections that read the page at the same moment share the result. */
+let lately: { at: number; scroll: number; page: PageMap } | undefined;
 
 /**
- * Starts a scene over the whole page. Give it several scenes and visitors can choose; the first one shows.
- * There is one atmosphere per page: starting again replaces the last one. Outside its dates it changes nothing.
+ * Starts a scene over the whole page, or inside one element with `in`. Give it several scenes and visitors can choose; the first one shows.
+ * There is one atmosphere for the page and one for each element: starting again replaces the last one there. Outside its dates it changes nothing.
  */
 export function start(scenes: Scene | readonly Scene[], options: StartOptions = {}): AtmosphereHandle {
   const nothing = { stop: async () => {} };
   if (typeof document === 'undefined') return nothing; // on a server
   if (!inSeason(options.from, options.to)) return nothing;
-  void here[RUNNING]?.stop();
+  const { in: where } = options;
+  if (where !== undefined) {
+    try {
+      if (typeof where === 'string') document.querySelector(where);
+      else if (!(where instanceof Element)) throw where;
+    } catch {
+      console.warn(`seasonal-atmosphere: "in" must be a CSS selector such as "#hero", or an element. Got ${typeof where === 'string' ? `"${where}"` : String(where)}, so nothing is shown.`);
+      return nothing;
+    }
+  } else void here[RUNNING]?.stop();
   return run(once<Scene>(Array.isArray(scenes) ? scenes : [scenes]).filter((s) => !isEmpty(s)), options);
 }
 
-function load(scenes: readonly Scene[]): Partial<Wanted> {
-  const kept: Partial<Wanted> = {};
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-    if (v.scene === null || scenes.some((s) => s.id === v.scene)) kept.scene = v.scene;
-    if ([0, 1, 2].includes(v.amount)) kept.amount = v.amount;
-  } catch {
-    // storage is blocked or damaged: carry on without it
-  }
-  return kept;
-}
-
-function run(scenes: Scene[], { amount = 'medium', controls = true, remember = true }: StartOptions): AtmosphereHandle {
+function run(scenes: Scene[], { amount = 'medium', controls = true, remember = true, in: where }: StartOptions): AtmosphereHandle {
   // Everything that outlives a function call is released through this one controller, or in `remove`.
   const life = new AbortController(), { signal } = life;
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -99,7 +104,75 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   /** Lies over the whole page and scrolls with it, but never makes it longer. */
   const sheet = document.createElement('div');
   // A finger scrolls the page before scripts hear of it, so on touch screens the canvas lies on the page too, and reaches past the screen.
-  const glued = matchMedia('(pointer: coarse)').matches, reach = glued ? 2 : 1;
+  // Inside an element it always does, or it would slip out while the page scrolls.
+  const local = where !== undefined, glued = local || matchMedia('(pointer: coarse)').matches, reach = glued ? 2 : 1;
+
+  /** Lies exactly over the element and cuts off what leaves it. In it, `origin` puts 0 back at the top of the page. */
+  const place = document.createElement('div'), origin = document.createElement('div');
+  /** The element, in page px. Over the whole page it stays 0. */
+  const area = { x: 0, y: 0, w: 0, h: 0 };
+  let target: Element | undefined, near = !local, along = 0; // `along` is how far down the element the canvas lies
+  /** Lays our layers over the element. Tells whether it has moved or changed its size. */
+  function locate() {
+    const r = target!.getBoundingClientRect(), x = r.left + scrollX, y = r.top + scrollY, { width: w, height: h } = r;
+    const differs = Math.max(Math.abs(x - area.x), Math.abs(y - area.y), Math.abs(w - area.w), Math.abs(h - area.h));
+    if (differs < 0.1) return false;
+    Object.assign(area, { x, y, w, h });
+    Object.assign(place.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, borderRadius: getComputedStyle(target!).borderRadius });
+    origin.style.top = `${-y}px`;
+    return differs > 1;
+  }
+  /** Where the canvas belongs, in page px: around the screen, but never outside the element. */
+  const canvasTop = () => (local ? clamp(scrollY - (H - innerHeight) / 2, area.y, area.y + area.h - H) : scrollY - pad);
+  function moveCanvas() {
+    scroll = canvasTop();
+    along = scroll - area.y;
+    if (local) pad = scrollY - scroll;
+  }
+  /** The page as the element sees it: 0 is its own left side, and there is nothing around it. */
+  function within(whole: PageMap): PageMap {
+    const { x, y, h } = area, top = Math.max(whole.top, y);
+    // a grid square on the border also holds some of what lies outside
+    const inX = (a: number) => x + clamp(a, CELL, W - CELL), inY = (b: number) => clamp(b, y + CELL, y + h - CELL);
+    return {
+      width: W,
+      height: Math.max(1, Math.min(whole.top + whole.height, y + h) - top),
+      top,
+      pictures: whole.pictures.map(([left, ...rest]) => [left - x, ...rest] as const),
+      pinned: whole.pinned.map((p) => ({ ...p, x: p.x - x })),
+      colour: (a, b) => whole.colour(inX(a), inY(b)),
+      light: (a, b) => whole.light(inX(a), inY(b)),
+      quiet: (a, b) => whole.quiet(inX(a), inY(b)),
+      covers: whole.covers,
+    };
+  }
+  const watch = local ? new IntersectionObserver((seen) => {
+    near = seen[seen.length - 1].isIntersecting;
+    place.hidden = !near;
+    if (!near || frame) return;
+    if (!settled()) shown = 0; // what was turned off while nobody saw it is gone already
+    resume();
+  }, { rootMargin: '25%' }) : undefined;
+  const sections = () => (here[SECTIONS] ??= new WeakMap());
+  /** Finds the element, or another one like it after a single-page site has changed page. Until then the scene rests. */
+  function seek() {
+    if (!local || target?.isConnected) return;
+    const found = typeof where !== 'string' ? (where!.isConnected ? where : undefined) : (document.querySelector(where) ?? undefined);
+    if (found === target) return;
+    if (target) {
+      watch!.unobserve(target);
+      if (sections().get(target) === atmosphere) sections().delete(target);
+    }
+    target = found;
+    near = false;
+    place.hidden = true;
+    if (target) {
+      void sections().get(target)?.stop();
+      sections().set(target, atmosphere);
+      watch!.observe(target);
+    }
+    label();
+  }
 
   const later = (f: () => void, ms: number) => {
     const id = setTimeout(() => {
@@ -115,20 +188,24 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     cancelAnimationFrame(frame);
     timers.forEach(clearTimeout);
     timers.clear();
+    watch?.disconnect();
+    if (member) leave(member);
+    lately = undefined;
     host.remove();
     for (const c of [canvas, ...(host.shadowRoot?.querySelectorAll('canvas') ?? [])]) c.width = c.height = 0; // hands the memory back now, not at some later clean-up
     playing = [];
     art.clear();
     if (here[RUNNING] === atmosphere) delete here[RUNNING];
+    if (target && sections().get(target) === atmosphere) sections().delete(target);
     gone();
   }
   const atmosphere: AtmosphereHandle = {
     stop({ fade = true } = {}) {
-      const visible = playing.length && shown > 0 && !document.hidden;
+      const visible = near && playing.length && shown > 0 && !document.hidden;
       if (!fade || !visible) remove();
       else if (!stopping) {
         stopping = true;
-        panel?.remove();
+        if (member) leave(member);
         later(remove, FADE_OUT * 1000 + 800); // browsers may pause animation, and then the fade would never end
       }
       return removed;
@@ -151,7 +228,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   const art = new Map<SceneDefinition, unknown>();
   let painting = false, melting = false, preparing = false, turn = 0, clock: ReturnType<typeof setTimeout> | undefined;
   const byClock = scenes.some((s) => 'hours' in s);
-  let panel: ReturnType<typeof addControls> | undefined;
+  let member: Member | undefined, usual = want.scene ?? scenes[0]?.id ?? '';
 
   let W = 0, H = 0, scale = 1, page: PageMap;
   let time = 40, shown = 0, last = 0, scroll = 0, tick = 0, gust = 0;
@@ -166,7 +243,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     tall = document.documentElement.scrollHeight;
     shiftX -= r.left + scrollX;
     shiftY -= r.top + scrollY;
-    Object.assign(sheet.style, { left: `${shiftX}px`, top: `${shiftY}px`, width: `${W}px`, height: `${tall}px` });
+    Object.assign(sheet.style, { left: `${shiftX}px`, top: `${shiftY}px`, width: `${local ? document.documentElement.clientWidth : W}px`, height: local ? '0' : `${tall}px` }); // with no height it can never hold the page open
   }
 
   function readNow() {
@@ -176,7 +253,11 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
       readTimer = undefined;
     }
     fit();
-    page = readPage(reach, tall, glued);
+    if (local) {
+      locate();
+      if (!lately || performance.now() - lately.at > 60 || lately.scroll !== scrollY) lately = { page: readPage(reach, tall, glued), at: performance.now(), scroll: scrollY };
+      page = within(lately.page);
+    } else page = readPage(reach, tall, glued);
     lastRead = performance.now();
   }
   function read() {
@@ -187,12 +268,18 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     } else asked = performance.now();
     readTimer = later(() => {
       readTimer = undefined;
-      if (playing.length) readNow();
+      if (playing.length && near) readNow();
     }, glued ? 250 : 120); // longer on touch screens, so it does not fall between two swipes
   }
 
   /** Two scenes together have 70% each of what they have alone, three have 58%, and so on: fuller than one, but never crowded. */
-  const goal = (scene: SceneDefinition) => Math.max(1, Math.round(((scene.count(W, H - 2 * pad) * H) / (H - 2 * pad)) * DENSITY[now.amount] * share / Math.sqrt(current.length)));
+  const goal = (scene: SceneDefinition) => Math.max(local ? 3 : 1, Math.round(usually(scene) * DENSITY[now.amount] * share / Math.sqrt(current.length)));
+  function usually(scene: SceneDefinition) {
+    if (!local) return (scene.count(W, H - 2 * pad) * H) / (H - 2 * pad);
+    // A small place gets more for its size than the whole screen has, or a card would look empty.
+    const w = document.documentElement.clientWidth, part = (W * H) / (w * innerHeight);
+    return scene.count(w, innerHeight) * (part < 1 ? part ** 0.72 : part);
+  }
   function quietAt(p: Particle) {
     const y = p.y + scroll;
     let q = page.quiet(p.x, y);
@@ -206,7 +293,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   }
   const lightAt = (p: Particle, { turns }: SceneDefinition) => smooth(turns[0], turns[1], page.light(p.x, p.y + scroll));
   function look(p: Particle, scene: SceneDefinition) {
-    p.wind = wind(p.x, p.y, time);
+    p.wind = wind(p.x + area.x, p.y, time);
     p.density = patch(p.x, p.y, time);
     p.light = lightAt(p, scene);
     p.quiet = quietAt(p);
@@ -240,7 +327,24 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     });
   }
 
+  /** Fits the canvas to the element: all of it, or a good stretch around the screen. Tells whether anything changed. */
+  function sizeInside() {
+    const w = Math.max(1, Math.round(area.w)), h = Math.max(1, Math.ceil(Math.min(area.h, innerHeight * 1.6)));
+    if (w === W && (h === H || (h < area.h && H < area.h && Math.abs(h - H) < 150))) return false; // ignore the small height change of a mobile address bar
+    const wide = Math.abs(w - W) > 40 || Math.abs(h - H) > 40, was = [W, H];
+    W = w;
+    H = h;
+    renew(wide, w / (was[0] || w), h / (was[1] || h));
+    return true;
+  }
+
   function size() {
+    if (local) {
+      if (!target || !near) return;
+      locate();
+      if (!sizeInside()) read();
+      return;
+    }
     const w = document.documentElement.clientWidth, h = innerHeight;
     const was = H - 2 * pad;
     if (w === W && Math.abs(h - was) <= 90) return read(); // ignore the small height change of a mobile address bar
@@ -248,6 +352,10 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     W = w;
     pad = glued ? Math.round(h * 0.3) : 0;
     H = h + 2 * pad;
+    renew(wide, sx, sy);
+  }
+  /** Makes the canvas anew, `sx` and `sy` times as large. */
+  function renew(wide: boolean, sx: number, sy: number) {
     scale = Math.min(devicePixelRatio || 1, 2);
     canvas.width = W * scale;
     canvas.height = H * scale;
@@ -259,6 +367,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
       p.x *= sx;
       p.y *= sy;
     }
+    if (local) moveCanvas();
     readNow();
     if (wide) {
       if (melting) melted();
@@ -320,12 +429,46 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     });
   }
 
+  /** What falls comes and goes gently at the top and bottom of its element. */
+  function soften() {
+    const depth = Math.min(72, area.h * 0.18), top = area.y - scroll;
+    g!.setTransform(scale, 0, 0, scale, 0, 0);
+    g!.globalCompositeOperation = 'destination-out';
+    for (const [edge, end] of [[top, top + depth], [top + area.h, top + area.h - depth]]) {
+      const y = Math.min(edge, end);
+      if (y > H || y + depth < 0) continue;
+      const fade = g!.createLinearGradient(0, edge, 0, end);
+      fade.addColorStop(0, '#000');
+      fade.addColorStop(0.5, '#0007');
+      fade.addColorStop(1, '#0000');
+      g!.fillStyle = fade;
+      g!.fillRect(0, y, W, depth);
+    }
+    g!.globalCompositeOperation = 'source-over';
+  }
+
+  /** Whether the element has anything light to tint. A tint over nothing would still cost time. */
+  let paper: { page: PageMap; light: boolean } | undefined;
+  function hasPaper() {
+    if (!local) return true;
+    if (paper?.page !== page) {
+      paper = { page, light: false };
+      for (let y = page.top; y < page.top + page.height && !paper.light; y += CELL) for (let x = 0; x < W; x += CELL) if (page.light(x, y) > 0.74) paper.light = true;
+    }
+    return paper.light;
+  }
+
   function draw(dt: number) {
     g!.clearRect(0, 0, W, H);
     const arrive = smooth(0, 1, shown);
     if (glued) canvas.style.transform = `translateY(${scroll}px)`;
-    const view: View = { sheet, page, scroll, width: W, height: H, pad, scale, arrive, dt };
-    for (const [sky, { level }] of tints) sky.draw({ ...view, arrive: arrive * smooth(0, 1, level) });
+    const view: View = { sheet: local ? origin : sheet, page, scroll, width: W, height: H, pad, scale, arrive, dt };
+    const past = Math.round(innerHeight * 0.3); // the tint goes by the screen, wherever the canvas is
+    const screen = local ? { ...view, scroll: scrollY - past, height: innerHeight + 2 * past, pad: past } : view;
+    for (const [sky, { level }] of tints) {
+      if (hasPaper()) sky.draw({ ...screen, arrive: arrive * smooth(0, 1, level) });
+      else sky.hide();
+    }
     playing.forEach(({ scene, art, particles, melt }, i) => {
       const there = arrive * smooth(0, 1, melt.level);
       for (const p of particles) {
@@ -335,6 +478,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
       g!.globalAlpha = 1;
       if (playing[i + 1]?.scene !== scene) scene.over?.(g!, art, view);
     });
+    if (local) soften();
   }
 
   /** Below about 27 frames a second, let one particle in five go, down to two fifths of them. */
@@ -445,7 +589,15 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     painting = false;
     canvas.hidden = !coming.length;
     if (coming.length) {
-      size();
+      if (local) {
+        if (!target) { // it went away meanwhile, so begin again when it returns
+          now = { scene: null, amount: 1 };
+          return;
+        }
+        locate();
+        sizeInside();
+        moveCanvas();
+      } else size();
       readNow();
     }
     bring(coming);
@@ -477,15 +629,31 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   }
 
   function label() {
-    const found = scenes.find((s) => s.id === want.scene), names = partsNow(found).map((s) => s.label).join(' + ');
-    panel?.show(want, names || found?.label, scenes.length === 1 && !partsNow(scenes[0]).length);
+    if (member) refresh();
   }
 
   function loop(at: number) {
     frame = requestAnimationFrame(loop);
-    const real = (at - (last || at)) / 1000, y = scrollY - pad, moved = y - scroll;
+    const real = (at - (last || at)) / 1000, before = local ? along : scroll;
     last = at;
-    scroll = y;
+    if (local) {
+      const unseen = !target || area.y > scrollY + innerHeight || area.y + area.h < scrollY;
+      if (!near || !target || (unseen && (stopping || !settled()))) { // nobody can see it: rest, or do at once what would fade
+        cancelAnimationFrame(frame);
+        frame = 0;
+        if (stopping) remove();
+        else if (near && target) {
+          shown = 0;
+          void swap();
+        }
+        return;
+      }
+      if (locate()) read();
+      if (unseen) return;
+      sizeInside();
+    }
+    moveCanvas();
+    const moved = (local ? along : scroll) - before;
     // On touch screens, read on well before a swipe gets to the end of what is known.
     if (!page.covers(scrollY, glued ? innerHeight * 0.9 : 0) && performance.now() - lastRead > (glued ? 150 : 250)) readNow();
     shown = clamp(shown + (settled() ? real / FADE_IN : -real / FADE_OUT), 0, 1); // timed by the clock, so slow devices are not left waiting
@@ -516,8 +684,10 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     cancelAnimationFrame(frame);
     frame = 0;
     last = 0;
-    scroll = scrollY - pad;
-    if (document.hidden && stopping) return remove();
+    if (local && target) locate();
+    moveCanvas();
+    if ((document.hidden || !near) && stopping) return remove();
+    if (!near) return;
     if (document.hidden || painting) return;
     if (playing.length) frame = requestAnimationFrame(loop);
     else if (!settled()) void swap();
@@ -525,16 +695,8 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
 
   function set(change: Partial<Wanted>, byVisitor = true) {
     Object.assign(want, change);
-    if (byVisitor) {
-      chosen = true;
-      if (memory) {
-        try {
-          localStorage.setItem(KEY, JSON.stringify(want));
-        } catch {
-          // storage is blocked: the choice lasts for this page only
-        }
-      }
-    }
+    usual = want.scene ?? usual;
+    if (byVisitor) chosen = true;
     label();
     if (!frame) resume();
   }
@@ -565,30 +727,44 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     canvas.className = 'air';
     sheet.className = 'sheet';
     root.append(sheet);
-    (glued ? sheet : root).append(canvas);
-    if (controls) {
-      panel = addControls(root, scenes, signal, set, () => (gust = 1));
-      label();
+    if (local) {
+      sheet.classList.add('in');
+      place.className = 'place';
+      place.hidden = true;
+      place.append(origin);
+      sheet.append(place);
     }
+    (local ? origin : glued ? sheet : root).append(canvas);
+    const showing = () => scenes.find((s) => s.id === want.scene);
+    if (controls) join(member = {
+      root, scenes, memory, want, set,
+      gust: () => (gust = 1),
+      usual: () => usual,
+      name: () => partsNow(showing()).map((s) => s.label).join(' + ') || showing()?.label,
+      away: () => (local && !target) || (scenes.length === 1 && !partsNow(scenes[0]).length),
+    });
+    seek();
+    if (local && !target) console.warn(`seasonal-atmosphere: nothing on the page matches "in" yet (${typeof where === 'string' ? where : 'an element'}). The scene waits for it.`);
     size();
     document.body.append(host);
 
+    const side = () => (local ? area.x - scrollX : 0); // where our left side is on the screen
     const passive = { passive: true, signal };
     addEventListener('resize', size, { signal });
     addEventListener('scroll', read, passive); // once it settles
     addEventListener('pointermove', (e) => {
       const s = (e.timeStamp - hand.at) / 1000;
       if (s > 0 && s < 0.1 && e.pointerType !== 'touch') {
-        hand.vx = mix(hand.vx, (e.clientX - hand.x) / s, 0.5);
+        hand.vx = mix(hand.vx, (e.clientX - side() - hand.x) / s, 0.5);
         hand.vy = mix(hand.vy, (e.clientY + pad - hand.y) / s, 0.5);
       }
-      hand.x = e.clientX;
+      hand.x = e.clientX - side();
       hand.y = e.clientY + pad;
       hand.at = e.timeStamp;
     }, passive);
     addEventListener('click', (e) => {
       const on = e.target instanceof Element ? e.target : null;
-      if (e.detail && !on?.closest(`a,button,input,select,textarea,label,dialog,[${HOST}]`)) puff(e.clientX, e.clientY + pad);
+      if (e.detail && !on?.closest(`a,button,input,select,textarea,label,dialog,[${HOST}]`)) puff(e.clientX - side(), e.clientY + pad);
     }, { signal });
     document.addEventListener('load', read, { capture: true, signal }); // pictures that arrive late
     document.addEventListener('visibilitychange', () => {
@@ -607,6 +783,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     });
     themed.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
     const changed = new MutationObserver(() => { // new content, such as the next page of a single-page site
+      seek();
       if (readTimer === undefined || performance.now() - asked < 600) read(); // a page that never stops changing is still read now and then
     });
     changed.observe(document.documentElement, {
@@ -621,7 +798,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     onTheHour();
   }
 
-  here[RUNNING] = atmosphere;
+  if (!local) here[RUNNING] = atmosphere;
   if (!g || !scenes.length || !host.attachShadow) remove(); // show nothing rather than something broken
   else if (document.body) begin();
   else document.addEventListener('DOMContentLoaded', begin, { once: true, signal });

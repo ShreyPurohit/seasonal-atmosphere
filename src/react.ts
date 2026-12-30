@@ -4,28 +4,30 @@ import { inSeason } from './dates.js';
 import { start, type AtmosphereHandle, type StartOptions } from './engine.js';
 import type { Scene } from './scene.js';
 
-export interface AtmosphereProps extends StartOptions {
+export interface AtmosphereProps extends Omit<StartOptions, 'in'> {
   /** One scene, or several for visitors to choose from. The first one shows. */
   scene: Scene | readonly Scene[];
+  /** Keeps the scene inside one element: a CSS selector such as `#hero`, a ref, or the element itself. Default: the whole page. */
+  in?: string | Element | { readonly current: Element | null };
 }
 
+/** Where a scene runs: a selector, an element, or undefined for the whole page. */
+type Place = string | Element | undefined;
 /** Every mounted component, in the order they came. `begin` is missing while one is outside its dates. */
-const mounted: { begin?: () => AtmosphereHandle }[] = [];
-let shown: (() => AtmosphereHandle) | undefined, weather: AtmosphereHandle | undefined;
+const mounted: { place?: Place; begin?: () => AtmosphereHandle }[] = [];
+const shown = new Map<Place, { begin: () => AtmosphereHandle; weather: AtmosphereHandle }>();
 
-/** Shows the component that came last. Runs once React has finished with all of them, so none starts only to be replaced. */
-function settle() {
-  const next = mounted.filter((m) => m.begin).pop()?.begin;
-  if (next === shown) return;
-  shown = next;
-  weather = next?.();
+/** Shows the component that came last in its place. Runs once React has finished with all of them, so none starts only to be replaced. */
+function settle(place: Place) {
+  const begin = mounted.filter((m) => m.begin && m.place === place).pop()?.begin;
+  if (begin && begin !== shown.get(place)?.begin) shown.set(place, { begin, weather: begin() });
 }
 
 /**
- * Runs a scene over the whole page while it is mounted. It adds nothing where you place it.
- * One shows at a time: the last one mounted that is within its dates. When it leaves, the one before it returns.
+ * Runs a scene while it is mounted, over the whole page or inside one element with `in`. It adds nothing where you place it.
+ * One shows at a time in each place: the last one mounted that is within its dates. When it leaves, the one before it returns.
  */
-export function Atmosphere({ scene, amount, controls, remember, from, to }: AtmosphereProps) {
+export function Atmosphere({ scene, in: where, amount, controls, remember, from, to }: AtmosphereProps) {
   const given = Array.isArray(scene) ? (scene as readonly Scene[]) : [scene as Scene];
   const [scenes, setScenes] = useState(given);
   // `scene={[snow(), rain()]}` is a new list on every render. Only a different scene should start again.
@@ -37,16 +39,19 @@ export function Atmosphere({ scene, amount, controls, remember, from, to }: Atmo
   }, [me]);
   useEffect(() => {
     if (!inSeason(from, to)) return;
-    const begin = (me.begin = () => start(scenes, { amount, controls, remember }));
-    queueMicrotask(settle);
+    // An empty ref is null, which `start` explains in the console.
+    const place = (where && typeof where === 'object' && 'current' in where ? where.current : where) as Place;
+    const begin = (me.begin = () => start(scenes, { in: place, amount, controls, remember }));
+    me.place = place;
+    queueMicrotask(() => settle(place));
     return () => {
       me.begin = undefined;
-      if (shown === begin) {
-        void weather?.stop({ fade: false });
-        shown = weather = undefined;
+      if (shown.get(place)?.begin === begin) {
+        void shown.get(place)!.weather.stop({ fade: false });
+        shown.delete(place);
       }
-      queueMicrotask(settle);
+      queueMicrotask(() => settle(place));
     };
-  }, [me, scenes, amount, controls, remember, from, to]);
+  }, [me, scenes, where, amount, controls, remember, from, to]);
   return null;
 }

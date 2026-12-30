@@ -91,7 +91,7 @@
   .menu { display: none; min-height: 48px; margin-right: -12px; padding: 0 12px; font: inherit; font-size: 16px; color: inherit; background: none; border: 0; cursor: pointer }
   .menu::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 2px 3px 9px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg) }
   .menu[aria-expanded=true]::after { margin-bottom: -2px; transform: rotate(225deg) }
-  @media (max-width: 900px) {
+  @media (max-width: 1020px) {
     .menu { display: block }
     .top ul { display: none; position: absolute; top: 100%; left: 0; right: 0; margin: 0; padding: 6px clamp(10px, calc(5vw - 10px), 46px) 14px; max-height: calc(100vh - 49px); overflow-y: auto; background: var(--paper); border-bottom: 1px solid var(--line); box-shadow: 0 14px 24px #0003 }
     .menu[aria-expanded=true] + ul { display: grid }
@@ -158,6 +158,13 @@
   .do button { min-height: 44px; padding: 0 16px; font: inherit; color: inherit; background: none; border: 1px solid var(--soft); border-radius: 6px; cursor: pointer }
   li { max-width: 62ch; margin-bottom: .5em }
   ul { padding-left: 1.2em; margin: 0 }
+  .places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 26px }
+  .places div { display: flex; flex-direction: column; justify-content: flex-end; min-height: 300px; padding: 22px 24px; border-radius: 18px }
+  .places b { font: 500 24px/1.2 var(--display) }
+  .places p { margin: 4px 0 0 }
+  #in-winter { background: #16324a; color: #eef4f6 }
+  #in-spring { background: #fbeef1; color: #3a1a26 }
+  #in-summer { background: #10261f; color: #eaf3ec }
   .clock { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: 18px 0 0 }
   .clock b { font-size: 34px; line-height: 1.2; font-variant-numeric: tabular-nums }
   #time { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--accent); cursor: pointer }
@@ -179,9 +186,10 @@
   }
 
   @media (max-width: 900px) {
-    .hero, .two { grid-template-columns: minmax(0, 1fr) }
+    .hero, .two, .places { grid-template-columns: minmax(0, 1fr) }
     .code { grid-column: 1; grid-row: auto }
     .hero { padding-top: 72px; gap: 18px } /* open sky for the scene to fall through */
+    .places div { min-height: 230px }
     #code { min-height: 0 }
     pre { white-space: pre-wrap; overflow-wrap: anywhere }
   }
@@ -215,6 +223,7 @@
         <li><a href="#try">Try it</a></li>
         <li><a href="#scenes">Scenes</a></li>
         <li><a href="#day">Through the day</a></li>
+        <li><a href="#one-section">In a section</a></li>
         <li><a href="#visitors">For visitors</a></li>
         <li><a href="#options">Options</a></li>
         <li><a href="#stop-it">Stop it</a></li>
@@ -229,7 +238,7 @@
   <div class="wrap hero" id="try">
     <div>
       <h1>Bring your website to life, season by season</h1>
-      <p class="lead">Snow, petals, fireflies and more move over the whole page but keep clear of your words, and visitors can switch them off.</p>
+      <p class="lead">Snow, petals, fireflies and more move over the whole page, or one section of it. They keep clear of your words, and visitors can switch them off.</p>
       <p class="calm">Your device asks for less motion, so nothing moves until you turn it on with the button in the bottom corner. Your visitors get the same choice.</p>
     </div>
 
@@ -344,6 +353,29 @@ start(byHour({
     </div>
   </section>
 
+  <section id="one-section">
+    <div class="wrap">
+      <div class="two">
+        <div>
+          <h2>Keep it in one section</h2>
+          <p>Name an element, and the scene stays inside it. Each section can have a scene of its own, and one visitor button works for all of them.</p>
+          <div class="do"><button type="button" id="into">Move the weather into the cards</button></div>
+        </div>
+        <div class="panel" style="align-self:start"><pre tabindex="0" aria-label="Code for scenes in sections">import { start } from 'seasonal-atmosphere';
+import { petals } from 'seasonal-atmosphere/petals';
+import { snow } from 'seasonal-atmosphere/snow';
+
+start(snow(), { in: '#winter' });
+start(petals(), { in: '#spring' });</pre></div>
+      </div>
+      <div class="places">
+        <div id="in-winter"><b>Winter</b><p>Snow on a dark card.</p></div>
+        <div id="in-spring"><b>Spring</b><p>Petals on a light one.</p></div>
+        <div id="in-summer"><b>Summer nights</b><p>Fireflies, where it is dark.</p></div>
+      </div>
+    </div>
+  </section>
+
   <section class="band" id="visitors">
     <div class="wrap two">
       <div>
@@ -365,6 +397,7 @@ start(byHour({
         <thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
         <tbody>
           <tr><th scope="row"><code>amount</code></th><td data-name="Default"><code>'medium'</code></td><td><code>'light'</code>, <code>'medium'</code> or <code>'heavy'</code></td></tr>
+          <tr><th scope="row"><code>in</code></th><td data-name="Default">Whole page</td><td>Keeps the scene inside one element: <code>'#hero'</code>, or the element itself.</td></tr>
           <tr><th scope="row"><code>from</code>, <code>to</code></th><td data-name="Default">All year</td><td>First and last day to show it, as month and day. It repeats every year and can run over the new year.</td></tr>
           <tr><th scope="row"><code>controls</code></th><td data-name="Default"><code>true</code></td><td>The visitor button. If you turn it off, give visitors another way to stop the scene.</td></tr>
           <tr><th scope="row"><code>remember</code></th><td data-name="Default"><code>true</code></td><td>Keeps the visitor’s choice in their own browser.</td></tr>
@@ -401,8 +434,7 @@ function stopWeather() {
   <section class="wrap" id="know">
     <h2>What to know first</h2>
     <ul>
-      <li>It adds 11 to 13 KB to your site, compressed, with one scene.</li>
-      <li>It covers the whole page. It cannot run inside one section.</li>
+      <li>It adds 13 to 15 KB to your site, compressed, with one scene.</li>
       <li>It is tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in Next.js 16. All six scenes were also checked by hand in Chrome on an Android phone. It has not been tested on an iPhone, in Safari or Edge themselves, or with a screen reader yet.</li>
     </ul>
   </section>
@@ -442,7 +474,7 @@ function stopWeather() {
   const choose = (name, value) => { document.querySelector(`input[name=${name}][value=${value}]`).checked = true; };
   const title = (name) => name[0].toUpperCase() + name.slice(1);
   const root = document.documentElement;
-  let weather, running;
+  let weather, running, inCards = [];
 
   /** `parts` holds a name and a background for each scene that shows. */
   function code(kind, parts) {
@@ -476,10 +508,27 @@ function stopWeather() {
     if (now === running && !again) return;
     running = now;
     endDay();
+    leaveCards();
     // Nothing is remembered here: a visitor who chose Off would otherwise find that no scene on this page starts.
     weather = start(together(...parts.map((p) => scenes[p.name].make({ background: p.background }))), { remember: false });
     $('state').textContent = '';
   }
+
+  // Scenes in the three cards, in place of the one over the whole page.
+  function leaveCards() {
+    for (const w of inCards) w.stop();
+    inCards = [];
+    $('into').textContent = 'Move the weather into the cards';
+  }
+  $('into').onclick = () => {
+    if (inCards.length) return update(true);
+    endDay();
+    running = undefined;
+    weather.stop();
+    inCards = [[snow, 'winter'], [petals, 'spring'], [fireflies, 'summer']].map(([make, card]) => start(make(), { in: `#in-${card}`, amount: card === 'summer' ? 'heavy' : 'medium', remember: false }));
+    $('into').textContent = 'Back to the whole page';
+    $('state').textContent = '';
+  };
 
   // A day in fast forward. While it plays, this page tells the package a time of our own.
   const RealDate = Date, clock = (m) => [m / 60, m % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
@@ -504,6 +553,7 @@ function stopWeather() {
     window.Date = class extends RealDate { constructor(...a) { a.length ? super(...a) : super(2027, 4, 10, hour, at % 60); } };
     if (!inDay) {
       inDay = true;
+      leaveCards();
       root.dataset.smooth = 'slowly';
       running = undefined;
       weather = start(byHour({ 6: petals(), 10: dandelion(), 18: together(petals(), fireflies()), 22: fireflies() }), { remember: false });
@@ -581,7 +631,9 @@ function stopWeather() {
 
   const stop = async (options) => {
     endDay();
-    await weather.stop(options);
+    const cards = inCards;
+    leaveCards();
+    await Promise.all([weather, ...cards].map((w) => w.stop(options)));
     const left = document.querySelectorAll('[data-seasonal-atmosphere]').length;
     $('state').textContent = left ? 'Something is still running.' : 'Stopped. Nothing is left on the page.';
   };

@@ -7,7 +7,7 @@
 <p id="words">Words that must stay clear.</p>
 <div id="root"></div>
 <script type="module">
-  import { createElement, createRoot, StrictMode } from 'react';
+  import { createElement, createRoot, StrictMode, useRef } from 'react';
   import { Atmosphere } from 'seasonal-atmosphere/react.js';
   import { leaves } from 'seasonal-atmosphere/leaves.js';
   import { byHour } from 'seasonal-atmosphere/by-hour.js';
@@ -17,7 +17,12 @@
   // Every call builds new scene lists, as a parent component does when it renders again.
   const component = (name, props) => createElement(Atmosphere, { key: name, scene: scenes[name](), ...props });
   const scenes = { leaves: () => leaves(), snow: () => snow(), both: () => [leaves(), snow()], pair: () => together(leaves(), snow()), day: () => byHour({ 0: leaves(), 12: together(leaves(), snow()) }) };
+  const Mine = ({ name }) => {
+    const mine = useRef(null);
+    return createElement('section', { ref: mine, id: 'mine', style: { height: 300 } }, component(name, { in: mine }));
+  };
   Object.assign(window, {
+    showRef: (name) => { document.body.prepend(document.getElementById('root')); root.render(createElement(StrictMode, null, createElement(Mine, { name }))); },
     leaves,
     show: (name, props) => root.render(name && createElement(StrictMode, null, component(name, props))),
     showAll: (...list) => root.render(createElement(StrictMode, null, list.map(([name, props]) => component(name, props)))),

@@ -55,10 +55,10 @@ function icon() {
 export function addControls(
   root: ShadowRoot,
   scenes: readonly Scene[],
-  signal: AbortSignal,
   set: (change: Partial<Wanted>) => void,
   gust: () => void,
 ) {
+  const life = new AbortController(), { signal } = life;
   const choices: { input: HTMLInputElement; chosen: (w: Wanted) => boolean; amount: boolean }[] = [];
   const row = (title: string, amount: boolean, items: [string, Partial<Wanted>][]) =>
     el('fieldset', {}, [
@@ -101,7 +101,10 @@ export function addControls(
   root.append(box);
 
   return {
-    remove: () => box.remove(),
+    remove() {
+      life.abort();
+      box.remove();
+    },
     /** `name` is what shows now. `away` hides the button, while there is nothing it could change. */
     show(want: Wanted, name = 'Effects off', away = false) {
       box.hidden = away;
