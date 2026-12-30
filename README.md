@@ -4,6 +4,8 @@ Bring your website to life, season by season.
 
 With a few lines of code, snow, rain, blossom petals, autumn leaves, dandelion seeds or fireflies move over the page as if they belong there. They keep clear of your words and change their shading over light and dark sections. They can cover the whole page or stay in one section. Visitors can play with them, turn them down or switch them off.
 
+It works in plain JavaScript and in any framework, with examples for [React and Next.js](#react-and-nextjs), and for [Vue, Svelte and Angular](#vue-svelte-and-angular).
+
 **[Try all six scenes](https://shreypurohit.github.io/seasonal-atmosphere/)** in your browser.
 
 ![Six pages, one with each scene: petals, leaves and dandelion seeds on white pages, and snow, rain and fireflies on dark ones](https://raw.githubusercontent.com/ShreyPurohit/seasonal-atmosphere/main/docs/scenes.jpg)
@@ -61,7 +63,70 @@ For several seasons, add one component for each, with its own dates.
 - It takes the same options as `start`, as props. For several scenes, pass a list: `scene={[leaves(), petals()]}`.
 - It works with React 18 and 19. React is not needed for `start`.
 
-### Without a build tool
+## Vue, Svelte and Angular
+
+`start` is plain JavaScript, so it works in any framework. Call it once the component is on the page, and stop it when the component goes. On a server it does nothing. Put the component in your layout to keep the scene while visitors move between pages, or in one page to have it only there.
+
+**Vue and Nuxt**
+
+```vue
+<script setup>
+import { onMounted, onUnmounted } from 'vue';
+import { start } from 'seasonal-atmosphere';
+import { snow } from 'seasonal-atmosphere/snow';
+
+let weather;
+onMounted(() => (weather = start(snow(), { in: '#hero' })));
+onUnmounted(() => weather.stop());
+</script>
+
+<template>
+  <section id="hero"><h1>Welcome</h1></section>
+</template>
+```
+
+**Svelte and SvelteKit**
+
+```svelte
+<script>
+  import { onMount } from 'svelte';
+  import { start } from 'seasonal-atmosphere';
+  import { snow } from 'seasonal-atmosphere/snow';
+
+  onMount(() => {
+    const weather = start(snow(), { in: '#hero' });
+    return () => weather.stop();
+  });
+</script>
+
+<section id="hero"><h1>Welcome</h1></section>
+```
+
+**Angular**
+
+```ts
+import { afterNextRender, Component, DestroyRef, inject } from '@angular/core';
+import { start } from 'seasonal-atmosphere';
+import { snow } from 'seasonal-atmosphere/snow';
+
+@Component({
+  selector: 'app-hero',
+  template: '<section id="hero"><h1>Welcome</h1></section>',
+})
+export class Hero {
+  constructor() {
+    const gone = inject(DestroyRef);
+    afterNextRender(() => {
+      const weather = start(snow(), { in: '#hero' });
+      gone.onDestroy(() => weather.stop());
+    });
+  }
+}
+```
+
+For the whole page, leave out `in`.
+
+## Without a build tool
 
 Load it as a module, in any page. Always name the version:
 
@@ -324,7 +389,7 @@ To move it to the left, use `controls: 'left'`. To move it up, for example above
 
 ## Browsers
 
-Tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in Next.js 16. All six scenes were also checked by hand in Chrome on an Android phone. Not yet tested on an iPhone, or in Safari or Edge themselves. In a browser that lacks something it needs, it shows nothing.
+Tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in finished sites made with Next.js 16, Nuxt 4 (Vue 3), SvelteKit 3 (Svelte 5) and Angular 22. All six scenes were also checked by hand in Chrome on an Android phone. Not yet tested on an iPhone, or in Safari or Edge themselves. In a browser that lacks something it needs, it shows nothing.
 
 ## Working on it
 
