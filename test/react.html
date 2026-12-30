@@ -21,7 +21,12 @@
     const mine = useRef(null);
     return createElement('section', { ref: mine, id: 'mine', style: { height: 300 } }, component(name, { in: mine }));
   };
+  const Late = ({ name, on }) => {
+    const mine = useRef(null);
+    return [on && createElement('section', { ref: mine, key: 'it', id: 'mine', style: { height: 300 } }), component(name, { in: mine })];
+  };
   Object.assign(window, {
+    showLate: (name, on) => { document.body.prepend(document.getElementById('root')); root.render(createElement(StrictMode, null, createElement(Late, { name, on }))); },
     showRef: (name) => { document.body.prepend(document.getElementById('root')); root.render(createElement(StrictMode, null, createElement(Mine, { name }))); },
     leaves,
     show: (name, props) => root.render(name && createElement(StrictMode, null, component(name, props))),

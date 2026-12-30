@@ -14,7 +14,7 @@ export interface AtmosphereProps extends Omit<StartOptions, 'in'> {
 /** Where a scene runs: a selector, an element, or undefined for the whole page. */
 type Place = string | Element | undefined;
 /** Every mounted component, in the order they came. `begin` is missing while one is outside its dates. */
-const mounted: { place?: Place; begin?: () => AtmosphereHandle }[] = [];
+const mounted: { place?: Place; begin?: () => AtmosphereHandle; told?: boolean }[] = [];
 const shown = new Map<Place, { begin: () => AtmosphereHandle; weather: AtmosphereHandle }>();
 
 /** Shows the component that came last in its place. Runs once React has finished with all of them, so none starts only to be replaced. */
@@ -37,10 +37,19 @@ export function Atmosphere({ scene, in: where, amount, controls, remember, from,
     mounted.push(me);
     return () => void mounted.splice(mounted.indexOf(me), 1);
   }, [me]);
+  const ref = where && typeof where === 'object' && 'current' in where ? where : undefined;
+  const [found, setFound] = useState<Element | null>(null);
+  // A ref stays the same when it gets another element, so look again after every render.
   useEffect(() => {
-    if (!inSeason(from, to)) return;
-    // An empty ref is null, which `start` explains in the console.
-    const place = (where && typeof where === 'object' && 'current' in where ? where.current : where) as Place;
+    if (!ref) return;
+    setFound(ref.current);
+    if (ref.current || me.told) return;
+    me.told = true;
+    console.warn('seasonal-atmosphere: the ref for "in" is still empty. The scene waits until it has an element.');
+  });
+  const place = ref ? (found ?? undefined) : (where as Place);
+  useEffect(() => {
+    if ((ref && !found) || !inSeason(from, to)) return;
     const begin = (me.begin = () => start(scenes, { in: place, amount, controls, remember }));
     me.place = place;
     queueMicrotask(() => settle(place));
@@ -52,6 +61,6 @@ export function Atmosphere({ scene, in: where, amount, controls, remember, from,
       }
       queueMicrotask(() => settle(place));
     };
-  }, [me, scenes, where, amount, controls, remember, from, to]);
+  }, [me, scenes, place, amount, controls, remember, from, to]);
   return null;
 }

@@ -67,7 +67,7 @@ const RUNNING: unique symbol = Symbol.for('seasonal-atmosphere') as never;
 const SECTIONS: unique symbol = Symbol.for('seasonal-atmosphere.sections') as never;
 const here = globalThis as { [RUNNING]?: AtmosphereHandle; [SECTIONS]?: WeakMap<Element, AtmosphereHandle> };
 /** Sections that read the page at the same moment share the result. */
-let lately: { at: number; scroll: number; page: PageMap } | undefined;
+let lately: { at: number; scroll: number; side: number; page: PageMap } | undefined;
 
 /**
  * Starts a scene over the whole page, or inside one element with `in`. Give it several scenes and visitors can choose; the first one shows.
@@ -107,20 +107,54 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   // Inside an element it always does, or it would slip out while the page scrolls.
   const local = where !== undefined, glued = local || matchMedia('(pointer: coarse)').matches, reach = glued ? 2 : 1;
 
-  /** Lies exactly over the element and cuts off what leaves it. In it, `origin` puts 0 back at the top of the page. */
+  /** Lies over the part of the element that its page lets us see, and cuts off what leaves it. In it, `origin` puts 0 back at the top of the page and the left of the element. */
   const place = document.createElement('div'), origin = document.createElement('div');
   /** The element, in page px. Over the whole page it stays 0. */
   const area = { x: 0, y: 0, w: 0, h: 0 };
   let target: Element | undefined, near = !local, along = 0; // `along` is how far down the element the canvas lies
+  /** What the element lies in and is cut off by, such as a box that scrolls by itself. Our layers must end there too, or the page would scroll further. */
+  let cutters: { box: Element; across: boolean; down: boolean }[] = [];
+  function findCutters() {
+    cutters = [];
+    if (!target) return;
+    const { body, documentElement: root } = document, own = getComputedStyle(root), outer = own.overflowX !== 'visible' || own.overflowY !== 'visible';
+    let { position } = getComputedStyle(target);
+    for (let box = target.parentElement; box && box !== root && position !== 'fixed'; box = box.parentElement) {
+      const s = getComputedStyle(box);
+      if (position === 'absolute' && s.position === 'static' && s.transform === 'none') continue; // it is placed by something further out
+      position = s.position;
+      const across = s.overflowX !== 'visible', down = s.overflowY !== 'visible';
+      // the browser hands the overflow of the body to the window, unless the root has its own
+      if ((across || down) && !/^(inline|contents)$/.test(s.display) && (box !== body || outer)) cutters.push({ box, across, down });
+    }
+  }
+  let laid: number[] = [];
   /** Lays our layers over the element. Tells whether it has moved or changed its size. */
   function locate() {
     const r = target!.getBoundingClientRect(), x = r.left + scrollX, y = r.top + scrollY, { width: w, height: h } = r;
-    const differs = Math.max(Math.abs(x - area.x), Math.abs(y - area.y), Math.abs(w - area.w), Math.abs(h - area.h));
-    if (differs < 0.1) return false;
+    let { left, top, right, bottom } = r;
+    for (const { box, across, down } of cutters) {
+      const b = box.getBoundingClientRect(), l = b.left + box.clientLeft, t = b.top + box.clientTop;
+      // a px to spare, since these sizes are rounded
+      if (across && l > left + 1) left = l;
+      if (across && l + box.clientWidth < right - 1) right = l + box.clientWidth;
+      if (down && t > top + 1) top = t;
+      if (down && t + box.clientHeight < bottom - 1) bottom = t + box.clientHeight;
+    }
+    const lies = [x, y, w, h, left + scrollX, top + scrollY, Math.max(0, right - left), Math.max(0, bottom - top)];
+    if (lies.every((v, i) => Math.abs(v - laid[i]) < 0.1)) return false;
+    const moved = lies.some((v, i) => i < 4 && !(Math.abs(v - laid[i]) <= 1));
+    laid = lies;
     Object.assign(area, { x, y, w, h });
-    Object.assign(place.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, borderRadius: getComputedStyle(target!).borderRadius });
-    origin.style.top = `${-y}px`;
-    return differs > 1;
+    const s = getComputedStyle(target!), round = (corner: string, whole: boolean) => (whole ? corner : '0');
+    const l = left === r.left, t = top === r.top, e = right === r.right, b = bottom === r.bottom; // sides that are not cut off
+    Object.assign(place.style, {
+      left: `${lies[4]}px`, top: `${lies[5]}px`, width: `${lies[6]}px`, height: `${lies[7]}px`,
+      borderTopLeftRadius: round(s.borderTopLeftRadius, l && t), borderTopRightRadius: round(s.borderTopRightRadius, e && t),
+      borderBottomLeftRadius: round(s.borderBottomLeftRadius, l && b), borderBottomRightRadius: round(s.borderBottomRightRadius, e && b),
+    });
+    Object.assign(origin.style, { left: `${x - lies[4]}px`, top: `${-lies[5]}px`, width: `${w}px` });
+    return moved;
   }
   /** Where the canvas belongs, in page px: around the screen, but never outside the element. */
   const canvasTop = () => (local ? clamp(scrollY - (H - innerHeight) / 2, area.y, area.y + area.h - H) : scrollY - pad);
@@ -131,7 +165,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   }
   /** The page as the element sees it: 0 is its own left side, and there is nothing around it. */
   function within(whole: PageMap): PageMap {
-    const { x, y, h } = area, top = Math.max(whole.top, y);
+    const { y, h } = area, x = area.x - scrollX, top = Math.max(whole.top, y); // it was read from the left of the screen
     // a grid square on the border also holds some of what lies outside
     const inX = (a: number) => x + clamp(a, CELL, W - CELL), inY = (b: number) => clamp(b, y + CELL, y + h - CELL);
     return {
@@ -156,7 +190,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   const sections = () => (here[SECTIONS] ??= new WeakMap());
   /** Finds the element, or another one like it after a single-page site has changed page. Until then the scene rests. */
   function seek() {
-    if (!local || target?.isConnected) return;
+    if (!local || stopping || target?.isConnected) return; // one that fades out must not take the place of what comes next
     const found = typeof where !== 'string' ? (where!.isConnected ? where : undefined) : (document.querySelector(where) ?? undefined);
     if (found === target) return;
     if (target) {
@@ -164,8 +198,10 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
       if (sections().get(target) === atmosphere) sections().delete(target);
     }
     target = found;
+    laid = [];
     near = false;
     place.hidden = true;
+    findCutters();
     if (target) {
       void sections().get(target)?.stop();
       sections().set(target, atmosphere);
@@ -254,8 +290,9 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     }
     fit();
     if (local) {
+      findCutters();
       locate();
-      if (!lately || performance.now() - lately.at > 60 || lately.scroll !== scrollY) lately = { page: readPage(reach, tall, glued), at: performance.now(), scroll: scrollY };
+      if (!lately || performance.now() - lately.at > 60 || lately.scroll !== scrollY || lately.side !== scrollX) lately = { page: readPage(reach, tall, glued), at: performance.now(), scroll: scrollY, side: scrollX };
       page = within(lately.page);
     } else page = readPage(reach, tall, glued);
     lastRead = performance.now();
@@ -268,7 +305,9 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     } else asked = performance.now();
     readTimer = later(() => {
       readTimer = undefined;
-      if (playing.length && near) readNow();
+      if (!playing.length || !near) return;
+      readNow();
+      balance();
     }, glued ? 250 : 120); // longer on touch screens, so it does not fall between two swipes
   }
 
@@ -327,6 +366,21 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     });
   }
 
+  /** Brings the number of particles in line with an element that has grown or shrunk bit by bit. */
+  function balance() {
+    if (!local || melting) return;
+    for (const part of playing) {
+      const n = goal(part.scene), have = part.particles.length;
+      if (have > n * 1.25) part.particles = part.particles.filter((_, i) => Math.floor(((i + 1) * n) / have) !== Math.floor((i * n) / have));
+      else if (have < n * 0.8) {
+        const more = { ...part };
+        fill(more, n - have);
+        for (const p of more.particles) p.alpha = 0; // they appear gently
+        part.particles = [...part.particles, ...more.particles].sort((a, b) => a.z - b.z);
+      }
+    }
+  }
+
   /** Fits the canvas to the element: all of it, or a good stretch around the screen. Tells whether anything changed. */
   function sizeInside() {
     const w = Math.max(1, Math.round(area.w)), h = Math.max(1, Math.ceil(Math.min(area.h, innerHeight * 1.6)));
@@ -342,7 +396,8 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     if (local) {
       if (!target || !near) return;
       locate();
-      if (!sizeInside()) read();
+      sizeInside();
+      read(); // also after a new size: that may have used a reading from a moment before
       return;
     }
     const w = document.documentElement.clientWidth, h = innerHeight;
@@ -650,7 +705,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
       }
       if (locate()) read();
       if (unseen) return;
-      sizeInside();
+      if (sizeInside()) read();
     }
     moveCanvas();
     const moved = (local ? along : scroll) - before;
@@ -667,6 +722,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
       }
       if (!busy) {
         melted();
+        balance();
         onTheHour();
       }
     }

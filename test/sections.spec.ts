@@ -290,6 +290,112 @@ test('two copies of the package share the button', async ({ page }) => {
   await nothingLeft(page);
 });
 
+test('is cut off where its element is, and never makes the page scroll further', async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.style.cssText = 'margin:0;min-height:0;height:100vh;overflow:visible';
+    document.body.insertAdjacentHTML('afterbegin', `<main id="shell" style="position:absolute;inset:40px 60px;overflow:auto;background:#123"><section id="long" style="height:1500px;width:140%;border-radius:20px;background:#12283a"></section></main>`);
+  });
+  const reach = () => page.evaluate(() => [document.documentElement.scrollWidth - document.documentElement.clientWidth, document.documentElement.scrollHeight - innerHeight]);
+  const box = () => page.evaluate(() => {
+    const p = document.querySelector('[data-seasonal-atmosphere]')!.shadowRoot!.querySelector<HTMLElement>('.place')!, r = p.getBoundingClientRect(), m = document.getElementById('shell')!;
+    const s = m.getBoundingClientRect(), l = document.getElementById('long')!.getBoundingClientRect(), c = getComputedStyle(p);
+    const want = [Math.max(s.left, l.left), Math.max(s.top, l.top), Math.min(s.left + m.clientWidth, l.right), Math.min(s.top + m.clientHeight, l.bottom)];
+    return { off: Math.round(Math.max(...[r.left, r.top, r.right, r.bottom].map((v, i) => Math.abs(v - want[i])))), corners: [c.borderTopLeftRadius, c.borderBottomRightRadius] };
+  });
+  const before = await reach();
+  await put(page, 'snow', '#long');
+  await showing(page);
+  expect(await reach()).toEqual(before);
+  await expect.poll(box).toEqual({ off: 0, corners: ['20px', '0px'] });
+  await page.evaluate(() => document.getElementById('shell')!.scrollTo({ top: 5000, left: 5000, behavior: 'instant' }));
+  await expect.poll(box).toEqual({ off: 0, corners: ['0px', '20px'] });
+  expect(await reach()).toEqual(before);
+  await stopAll(page);
+  await nothingLeft(page);
+});
+
+test('a scene that fades out leaves the next page alone', async ({ page }) => {
+  await sections(page);
+  await put(page, 'leaves', '#dark');
+  await showing(page);
+  await page.evaluate(() => {
+    void (window as any).all[0].stop();
+    const old = document.getElementById('dark')!, next = old.cloneNode(true) as Element;
+    old.replaceWith(next);
+    (window as any).all.push(window.start(window.snow(), { in: '#dark' }));
+  });
+  await page.waitForTimeout(1800);
+  await expect(hosts(page)).toHaveCount(1);
+  await drawing(page, 'dark');
+  await expect(button(page, 'Snow')).toBeVisible();
+});
+
+test('fills up when its element grows bit by bit', async ({ page }) => {
+  await sections(page);
+  /** How much of the canvas is drawn on. */
+  const drawn = () => page.evaluate(() => {
+    const c = document.querySelector('[data-seasonal-atmosphere]')!.shadowRoot!.querySelector<HTMLCanvasElement>('.air')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++;
+    return n / (c.width * c.height) * 1e5;
+  });
+  await page.evaluate(() => { document.getElementById('gap')!.append(document.getElementById('words')!); document.getElementById('dark')!.style.height = '60px'; });
+  await put(page, 'leaves', '#dark');
+  await drawing(page, 'dark');
+  await page.evaluate(async () => {
+    for (let h = 60; h <= 600; h += 12) {
+      document.getElementById('dark')!.style.height = `${h}px`;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+  });
+  await page.waitForTimeout(2500);
+  const grown = await drawn();
+  await page.evaluate(() => window.weather.stop({ fade: false }));
+  await put(page, 'leaves', '#dark');
+  await drawing(page, 'dark');
+  await page.waitForTimeout(3200);
+  expect(grown).toBeGreaterThan((await drawn()) * 0.4);
+});
+
+/** Nothing but a faint trace may cross the words. */
+async function clearOfWords(page: Page) {
+  for (let i = 0; i < 10; i++) {
+    expect((await ink(page)).words).toBeLessThan(26);
+    await page.waitForTimeout(150);
+  }
+}
+
+test('keeps clear of the words on a page that is scrolled sideways', async ({ page }) => {
+  await sections(page);
+  await page.evaluate(() => {
+    document.body.style.width = '2600px';
+    Object.assign(document.getElementById('dark')!.style, { marginLeft: '800px', width: '900px' });
+    scrollTo({ left: 700, behavior: 'instant' });
+  });
+  await put(page, 'leaves', '#dark');
+  await showing(page);
+  await page.waitForTimeout(3000);
+  await clearOfWords(page);
+});
+
+test('keeps clear of the words after the last small step of a resize', async ({ page }) => {
+  await sections(page);
+  await put(page, 'leaves', '#dark');
+  await showing(page);
+  await page.waitForTimeout(3000);
+  await page.evaluate(async () => {
+    const dark = document.getElementById('dark')!, words = document.getElementById('words')!;
+    dark.style.height = '406px';
+    dispatchEvent(new Event('resize'));
+    await new Promise((r) => requestAnimationFrame(r));
+    dark.style.height = '412px';
+    words.style.margin = '20px 0 0 520px'; // the words end up elsewhere
+    dispatchEvent(new Event('resize'));
+  });
+  await page.waitForTimeout(1500);
+  await clearOfWords(page);
+});
+
 test.describe('React', () => {
   type Props = Partial<AtmosphereProps>;
   const show = (page: Page, ...list: ['leaves' | 'snow', Props?][]) => page.evaluate((l) => window.showAll(...l as Parameters<typeof window.showAll>), list);
@@ -318,6 +424,21 @@ test.describe('React', () => {
     await expect(hosts(page)).toHaveCount(1);
     await show(page, ['snow', { in: '#dark' }]);
     await expect(button(page, 'Snow')).toBeVisible();
+    await show(page);
+    await nothingLeft(page);
+  });
+
+  test('a ref may get its element later, lose it and get another', async ({ page }) => {
+    const late = (on: boolean) => page.evaluate((on) => (window as any).showLate('leaves', on), on);
+    await late(false);
+    await page.waitForTimeout(200);
+    await expect(hosts(page)).toHaveCount(0);
+    for (let i = 0; i < 2; i++) {
+      await late(true);
+      await expect.poll(async () => (await places(page)).map((p) => [p.on, p.drawing]), { timeout: 15_000 }).toEqual([['mine', true]]);
+      await late(false);
+      await expect(hosts(page)).toHaveCount(0);
+    }
     await show(page);
     await nothingLeft(page);
   });

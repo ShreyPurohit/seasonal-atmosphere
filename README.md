@@ -181,11 +181,11 @@ start(petals(), { in: '#spring' });
 - One visitor button works for all of them. It turns everything on or off, and changes the amount everywhere. Visitors choose between scenes only where a single one runs.
 - What falls comes and goes gently at the top and bottom of the element. A background tint fills the element and stops at its edge, round corners included.
 - A scene rests while its element is far off the screen. Several on the screen at once cost more than one, so two or three are plenty.
-- An element inside a box that scrolls by itself, such as a carousel, is not cut off at the edge of that box.
+- Inside a box that scrolls by itself, such as a carousel, the scene is cut off where the element is. It can trail a little while that box scrolls.
 - A scene lies on top of the page, so it also shows over a sticky header while its section passes underneath. Give the header a `z-index` above 45 to keep it clear.
 - A scene over the whole page still covers every section, so use one or the other.
 
-In React, `in` also takes a ref: `<Atmosphere scene={snow()} in={hero} />`.
+In React, `in` also takes a ref: `<Atmosphere scene={snow()} in={hero} />`. A ref is looked at whenever the component that holds `<Atmosphere>` renders. For an element that comes and goes elsewhere, use a selector.
 
 ## Options
 
