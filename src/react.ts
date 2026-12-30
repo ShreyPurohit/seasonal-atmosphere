@@ -27,7 +27,7 @@ function settle(place: Place) {
  * Runs a scene while it is mounted, over the whole page or inside one element with `in`. It adds nothing where you place it.
  * One shows at a time in each place: the last one mounted that is within its dates. When it leaves, the one before it returns.
  */
-export function Atmosphere({ scene, in: where, amount, controls, remember, from, to }: AtmosphereProps) {
+export function Atmosphere({ scene, in: where, amount, controls, remember, byVisitor, from, to }: AtmosphereProps) {
   const given = Array.isArray(scene) ? (scene as readonly Scene[]) : [scene as Scene];
   const [scenes, setScenes] = useState(given);
   // `scene={[snow(), rain()]}` is a new list on every render. Only a different scene should start again.
@@ -50,7 +50,7 @@ export function Atmosphere({ scene, in: where, amount, controls, remember, from,
   const place = ref ? (found ?? undefined) : (where as Place);
   useEffect(() => {
     if ((ref && !found) || !inSeason(from, to)) return;
-    const begin = (me.begin = () => start(scenes, { in: place, amount, controls, remember }));
+    const begin = (me.begin = () => start(scenes, { in: place, amount, controls, remember, byVisitor }));
     me.place = place;
     queueMicrotask(() => settle(place));
     return () => {
@@ -61,6 +61,6 @@ export function Atmosphere({ scene, in: where, amount, controls, remember, from,
       }
       queueMicrotask(() => settle(place));
     };
-  }, [me, scenes, place, amount, controls, remember, from, to]);
+  }, [me, scenes, place, amount, controls, remember, byVisitor, from, to]);
   return null;
 }

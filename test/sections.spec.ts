@@ -277,6 +277,18 @@ test('a wrong place shows nothing and says so', async ({ page }) => {
   await nothingLeft(page);
 });
 
+test('shows nothing where the browser cannot tell what is on the screen', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.evaluate(async () => {
+    delete (window as any).IntersectionObserver;
+    await window.start(window.leaves(), { in: '#words' }).stop();
+    window.start(window.leaves(), { in: '#words' });
+  });
+  expect(errors).toEqual([]);
+  await nothingLeft(page);
+});
+
 test('two copies of the package share the button', async ({ page }) => {
   await sections(page);
   await put(page, 'leaves', '#dark');

@@ -15,7 +15,7 @@ export interface StartOptions {
   /** Keep the visitor's choice for their next page or visit, in their own browser. Default: true. */
   remember?: boolean;
   /**
-   * First and last day of the year to show anything, as month and day: `from: '12-01', to: '02-28'`.
+   * First and last day of the year to show anything, as month and day: `from: '12-01', to: '02-29'`.
    * Both days count, on the visitor's own calendar, and the range repeats every year. Checked once, on `start`.
    */
   from?: string;
@@ -25,6 +25,11 @@ export interface StartOptions {
    * Each element can have a scene of its own. A selector means the first element that it matches, also when that appears later.
    */
   in?: string | Element;
+  /**
+   * Say that the visitor asked for this just now, with a switch of your own. It then also shows on a device that asks for less motion,
+   * and in spite of an earlier Off. Never set it when the page loads by itself. Default: false.
+   */
+  byVisitor?: boolean;
 }
 
 export interface AtmosphereHandle {
@@ -90,7 +95,7 @@ export function start(scenes: Scene | readonly Scene[], options: StartOptions = 
   return run(once<Scene>(Array.isArray(scenes) ? scenes : [scenes]).filter((s) => !isEmpty(s)), options);
 }
 
-function run(scenes: Scene[], { amount = 'medium', controls = true, remember = true, in: where }: StartOptions): AtmosphereHandle {
+function run(scenes: Scene[], { amount = 'medium', controls = true, remember = true, in: where, byVisitor = false }: StartOptions): AtmosphereHandle {
   // Everything that outlives a function call is released through this one controller, or in `remove`.
   const life = new AbortController(), { signal } = life;
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -180,7 +185,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
       covers: whole.covers,
     };
   }
-  const watch = local ? new IntersectionObserver((seen) => {
+  const watch = local && 'IntersectionObserver' in globalThis ? new IntersectionObserver((seen) => {
     near = seen[seen.length - 1].isIntersecting;
     place.hidden = !near;
     if (!near || frame) return;
@@ -252,10 +257,11 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   // Without the visitor button there is no way to change a remembered choice, so it is not used.
   const memory = remember && controls;
   const kept = memory ? load(scenes) : {};
-  let chosen = kept.scene !== undefined;
-  // Reduced motion means off, unless the visitor turns it on here themselves.
+  if (byVisitor && kept.scene === null) delete kept.scene;
+  let chosen = byVisitor || kept.scene !== undefined;
+  // Reduced motion means off, unless the visitor turns it on themselves.
   const want: Wanted = {
-    scene: kept.scene !== undefined ? kept.scene : calm.matches ? null : (scenes[0]?.id ?? null),
+    scene: kept.scene !== undefined ? kept.scene : calm.matches && !byVisitor ? null : (scenes[0]?.id ?? null),
     amount: kept.amount ?? Math.max(0, AMOUNTS.indexOf(amount)),
   };
   let now: Wanted = { scene: null, amount: 1 };
@@ -855,7 +861,8 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   }
 
   if (!local) here[RUNNING] = atmosphere;
-  if (!g || !scenes.length || !host.attachShadow) remove(); // show nothing rather than something broken
+  if (!controls && calm.matches && !byVisitor) console.info('seasonal-atmosphere: this device asks for less motion, so nothing is shown. When a visitor turns it on with your own switch, start it with byVisitor: true.');
+  if (!g || !scenes.length || !host.attachShadow || (local && !watch)) remove(); // show nothing rather than something broken
   else if (document.body) begin();
   else document.addEventListener('DOMContentLoaded', begin, { once: true, signal });
   return atmosphere;

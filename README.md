@@ -19,7 +19,7 @@ import { leaves } from 'seasonal-atmosphere/leaves';
 start(leaves());
 ```
 
-Run it once, in the browser. It needs a build tool such as Vite, webpack or Next.js. Your site includes only the scenes you import, and with one scene that adds 13 to 15 KB of compressed JavaScript.
+Run it once, in the browser. This is for sites with a build tool such as Vite, webpack or Next.js. For others, see [without a build tool](#without-a-build-tool). Your site includes only the scenes you import, and with one scene that adds 14 to 16 KB of compressed JavaScript.
 
 **On light pages, snow, rain and fireflies also tint your background.** Turn that off with [`background: false`](#background).
 
@@ -60,6 +60,21 @@ For several seasons, add one component for each, with its own dates.
 - One shows at a time in each place: the last one mounted that is within its dates. When it is removed, the one before it returns.
 - It takes the same options as `start`, as props. For several scenes, pass a list: `scene={[leaves(), petals()]}`.
 - It works with React 18 and 19. React is not needed for `start`.
+
+### Without a build tool
+
+Load it as a module, in any page. Always name the version:
+
+```html
+<script type="module">
+  import { start } from 'https://cdn.jsdelivr.net/npm/seasonal-atmosphere@0.5.0/dist/index.js';
+  import { snow } from 'https://cdn.jsdelivr.net/npm/seasonal-atmosphere@0.5.0/dist/snow.js';
+
+  start(snow());
+</script>
+```
+
+To host it yourself, copy the package's `dist` folder to your site and import from there. Keep the whole folder together. The browser then loads about 12 small files, 27 KB compressed, since nothing bundles them.
 
 ## Scenes
 
@@ -111,7 +126,7 @@ Each scene can be in the list once.
 For one scene in each season, call `start` once for each. Outside its dates a call changes nothing, so the order does not matter:
 
 ```js
-start(snow(), { from: '12-01', to: '02-28' });
+start(snow(), { from: '12-01', to: '02-29' }); // 29 February counts in leap years only
 start(petals(), { from: '03-20', to: '05-10' });
 ```
 
@@ -195,9 +210,10 @@ In React, `in` also takes a ref: `<Atmosphere scene={snow()} in={hero} />`. A re
 | `controls` | `true` | A small visitor button for amount, a gust, and off, and for the scene if you pass several. If you turn it off, give visitors another way to stop the scene |
 | `remember` | `true` | Keeps the visitor's choice in their own browser. Ignored when `controls` is off |
 | `in` | The whole page | Keeps the scene inside [one section](#in-one-section): a CSS selector or an element |
-| `from`, `to` | All year | First and last day to show anything, as month and day: `from: '12-01', to: '02-28'` |
+| `from`, `to` | All year | First and last day to show anything, as month and day: `from: '12-01', to: '02-29'` |
+| `byVisitor` | `false` | For [a switch of your own](#a-switch-of-your-own): the visitor asked for it just now, so it shows even if their device asks for less motion |
 
-**Dates** repeat every year and use the visitor's own calendar. Both days count, and a range can run over the new year. With only one of them, the range runs from 1 January or to 31 December. They are checked when the scene starts, so a page left open does not change season at midnight. A date in the wrong format shows nothing and leaves a warning in the console.
+**Dates** repeat every year and use the visitor's own calendar. Both days count, and a range can run over the new year. With only one of them, the range runs from 1 January or to 31 December. They are checked when the scene starts, so a page left open does not change season at midnight. For the end of February write `02-29`, or nothing shows on that day in a leap year. A date in the wrong format shows nothing and leaves a warning in the console.
 
 ## What it does to your page
 
@@ -217,7 +233,31 @@ In React, `in` also takes a ref: `<Atmosphere scene={snow()} in={hero} />`. A re
 - The visitor button works with a keyboard, and `Escape` closes its panel.
 - The button sits in the bottom right corner. If your footer has text or links there, leave about 70 px of space below them.
 - The moving pieces are hidden from screen readers. It has not been tested with one yet.
-- If you set `controls: false`, give visitors your own way to stop it.
+- If you set `controls: false`, give visitors your own way to stop it, as below.
+
+### A switch of your own
+
+Start with `controls: false`, and say `byVisitor: true` only when the visitor turns it on. On a device that asks for less motion, nothing shows without it:
+
+```js
+import { start } from 'seasonal-atmosphere';
+import { snow } from 'seasonal-atmosphere/snow';
+
+const button = document.querySelector('#snow-switch');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let on = !calm;
+let weather = start(snow(), { controls: false });
+button.setAttribute('aria-pressed', on);
+
+button.addEventListener('click', () => {
+  on = !on;
+  if (on) weather = start(snow(), { controls: false, byVisitor: true });
+  else weather.stop();
+  button.setAttribute('aria-pressed', on);
+});
+```
+
+This lasts for one page view. To keep the choice, save it yourself.
 
 ## Matching your site
 

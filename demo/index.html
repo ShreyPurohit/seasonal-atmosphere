@@ -16,7 +16,7 @@
 <script>
   // Which scene is for today, and on which page it looks best. This runs before anything is drawn, or the page would open white and then turn dark.
   const seasons = {
-    snow: { from: '12-01', to: '02-28', tone: 'dark' },
+    snow: { from: '12-01', to: '02-29', tone: 'dark' },
     petals: { from: '03-20', to: '05-10', tone: 'light' },
     dandelion: { from: '04-20', to: '06-15', tone: 'light' },
     fireflies: { from: '06-10', to: '07-31', tone: 'dark' },
@@ -268,7 +268,7 @@ start(leaves(), {
       <fieldset>
         <legend class="away">Scene</legend>
         <div class="months" aria-hidden="true"><span><i>J</i><i>F</i><i>M</i><i>A</i><i>M</i><i>J</i><i>J</i><i>A</i><i>S</i><i>O</i><i>N</i><i>D</i></span></div>
-        <label class="scene" style="--c:var(--snow)"><input class="away" type="radio" name="scene" value="snow"><b>Snow</b><span class="bar"><i style="left:0;width:16.2%"></i><i style="left:91.5%;right:0"></i></span><span class="away">, 1 December to 28 February</span></label>
+        <label class="scene" style="--c:var(--snow)"><input class="away" type="radio" name="scene" value="snow"><b>Snow</b><span class="bar"><i style="left:0;width:16.2%"></i><i style="left:91.5%;right:0"></i></span><span class="away">, 1 December to the end of February</span></label>
         <label class="scene" style="--c:var(--petals)"><input class="away" type="radio" name="scene" value="petals"><b>Petals</b><span class="bar"><i style="left:21.4%;width:14.2%"></i></span><span class="away">, 20 March to 10 May</span></label>
         <label class="scene" style="--c:var(--dandelion)"><input class="away" type="radio" name="scene" value="dandelion"><b>Dandelion</b><span class="bar"><i style="left:29.9%;width:15.6%"></i></span><span class="away">, 20 April to 15 June</span></label>
         <label class="scene" style="--c:var(--fireflies)"><input class="away" type="radio" name="scene" value="fireflies"><b>Fireflies</b><span class="bar"><i style="left:43.8%;width:14.2%"></i></span><span class="away">, 10 June to 31 July</span></label>
@@ -400,6 +400,7 @@ start(petals(), { in: '#spring' });</pre></div>
           <tr><th scope="row"><code>in</code></th><td data-name="Default">Whole page</td><td>Keeps the scene inside one element: <code>'#hero'</code>, or the element itself.</td></tr>
           <tr><th scope="row"><code>from</code>, <code>to</code></th><td data-name="Default">All year</td><td>First and last day to show it, as month and day. It repeats every year and can run over the new year.</td></tr>
           <tr><th scope="row"><code>controls</code></th><td data-name="Default"><code>true</code></td><td>The visitor button. If you turn it off, give visitors another way to stop the scene.</td></tr>
+          <tr><th scope="row"><code>byVisitor</code></th><td data-name="Default"><code>false</code></td><td>For a switch of your own. The visitor asked for it just now, so it shows even if their device asks for less motion.</td></tr>
           <tr><th scope="row"><code>remember</code></th><td data-name="Default"><code>true</code></td><td>Keeps the visitor’s choice in their own browser.</td></tr>
         </tbody>
       </table>
@@ -434,7 +435,7 @@ function stopWeather() {
   <section class="wrap" id="know">
     <h2>What to know first</h2>
     <ul>
-      <li>It adds 13 to 15 KB to your site, compressed, with one scene.</li>
+      <li>It adds 14 to 16 KB to your site, compressed, with one scene.</li>
       <li>It is tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in Next.js 16. All six scenes were also checked by hand in Chrome on an Android phone. It has not been tested on an iPhone, in Safari or Edge themselves, or with a screen reader yet.</li>
     </ul>
   </section>
