@@ -202,10 +202,10 @@ test('thins out on a slow device, but not on a 30 Hz screen', async ({ page }) =
   test.setTimeout(120_000); // it waits for 880 frames, and WebKit draws slowly on GitHub's machines
   // Stands in for the browser's clock: every frame claims to have taken `ms`, however fast it really ran.
   const drawnAfter = (ms: number) => page.evaluate(async (ms) => {
-    const real = window.requestAnimationFrame, draw = CanvasRenderingContext2D.prototype.translate;
+    const real = window.requestAnimationFrame, draw = CanvasRenderingContext2D.prototype.setTransform;
     let now = performance.now(), frames = 0, drawn = 0;
     window.requestAnimationFrame = (f) => real(() => { frames++; drawn = 0; f((now += ms)); });
-    CanvasRenderingContext2D.prototype.translate = function (...a: [number, number]) { drawn++; return draw.apply(this, a); };
+    CanvasRenderingContext2D.prototype.setTransform = function (this: CanvasRenderingContext2D, ...a: any[]) { if (a[1]) drawn++; return (draw as any).apply(this, a); }; // each leaf is turned once
     const weather = window.start(window.leaves(), { amount: 'heavy' });
     const until = async (n: number) => { while (frames < n) await new Promise((r) => setTimeout(r, 20)); };
     let early = 0, late = 0; // the most leaves drawn in one frame, early on and later
@@ -215,7 +215,7 @@ test('thins out on a slow device, but not on a 30 Hz screen', async ({ page }) =
     for (let i = 0; i < 20; i++) { late = Math.max(late, drawn); await until(421 + i); }
     await weather.stop({ fade: false });
     window.requestAnimationFrame = real;
-    CanvasRenderingContext2D.prototype.translate = draw;
+    CanvasRenderingContext2D.prototype.setTransform = draw;
     return late / early;
   }, ms);
   expect(await drawnAfter(33.4)).toBeGreaterThan(0.75);

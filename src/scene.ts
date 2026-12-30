@@ -59,6 +59,8 @@ export interface SceneDefinition<P extends Particle = Particle, Art = unknown> e
   readonly turns: readonly [number, number];
   /** Too fast for each particle to fade near words: they share one wind, and `over` keeps the words clear. */
   readonly quick?: boolean;
+  /** Its pictures are stored near the size they are drawn at, so they need no fine smoothing, which is slow. */
+  readonly ready?: boolean;
   count(width: number, height: number): number;
   /**
    * Paints the artwork, once per `start`, so it can also hold what the scene must remember. Call `breathe` often, so the page never stalls.

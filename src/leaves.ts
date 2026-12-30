@@ -1,5 +1,5 @@
 import { clamp, mix, random, smooth, TAU } from './math.js';
-import { layer, shrink } from './pixels.js';
+import { layer, shrink, turnTo } from './pixels.js';
 import type { Particle, Scene, SceneDefinition } from './scene.js';
 
 // Autumn leaves: large, heavy, unhurried. Three species are painted flat, then curled in 3D, lit,
@@ -321,13 +321,11 @@ const definition: SceneDefinition<Leaf, Art> = {
     b.y += (b.fall * (1.5 - 0.7 * facing) - Math.abs(Math.sin(swing)) * b.rock * 16) * dt;
     b.lean += (0.12 * b.side + Math.cos(swing) * 0.5 * b.rock + spin * 0.15) * dt;
   },
-  draw(g, b, alpha, art) {
+  draw(g, b, alpha, art, { scale }) {
     const at = ((((b.angle / TAU) * FRAMES) % FRAMES) + FRAMES) % FRAMES, f = at | 0, blend = at - f, s = b.r * 2.25;
     const a = smooth(0.12, 0.62, alpha); // leave and return quickly near words: a half-faded leaf looks like a stain
     const q = b.soft ? CELL / 2 : CELL;
-    g.save();
-    g.translate(b.x, b.y);
-    g.rotate(b.lean);
+    turnTo(g, scale, b.x, b.y, b.lean);
     for (let light = 0; light < 2; light++) {
       const v = a * b.strength * (light ? b.tone : 1 - b.tone);
       if (v < 0.015) continue;
@@ -337,7 +335,6 @@ const definition: SceneDefinition<Leaf, Art> = {
       g.globalAlpha = v * blend; // blend into the next stage, so slow turns do not step
       g.drawImage(picture, ((f + 1) % FRAMES) * q, b.kind * q, q, q, -s / 2, -s / 2, s, s);
     }
-    g.restore();
   },
 };
 

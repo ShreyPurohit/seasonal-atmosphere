@@ -1,5 +1,5 @@
 import { clamp, mix, smooth, TAU } from './math.js';
-import { layer, shrink } from './pixels.js';
+import { layer, shrink, turnTo } from './pixels.js';
 import type { Particle, Scene, SceneDefinition } from './scene.js';
 
 // Blossom: few, each worth looking at. A curved petal is modelled once in 3D, lit, and stored at every stage of a turn.
@@ -200,18 +200,15 @@ const definition: SceneDefinition<Petal, Art> = {
     b.y += (b.fall * (1.45 - 0.75 * flat) - Math.abs(tilt) * 7) * dt;
     b.lean += (0.16 * b.side + tilt * 0.35 + spin * 0.12) * dt;
   },
-  draw(g, b, alpha, art) {
+  draw(g, b, alpha, art, { scale }) {
     const f = ((Math.round((b.angle / TAU) * FRAMES) % FRAMES) + FRAMES) % FRAMES, s = (b.r * 2) / 0.8, q = b.soft ? CELL / 4 : CELL;
-    g.save();
-    g.translate(b.x, b.y);
-    g.rotate(b.lean);
+    turnTo(g, scale, b.x, b.y, b.lean);
     for (let light = 0; light < 2; light++) {
       const v = alpha * b.strength * (light ? b.tone : 1 - b.tone);
       if (v < 0.015) continue;
       g.globalAlpha = v;
       g.drawImage(art[light][b.soft], f * q, b.shape * q, q, q, -s / 2, -s / 2, s, s);
     }
-    g.restore();
   },
 };
 

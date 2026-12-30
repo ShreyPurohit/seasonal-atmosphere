@@ -346,6 +346,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
   let time = 40, shown = 0, last = 0, scroll = 0, tick = 0, gust = 0;
   let readTimer: ReturnType<typeof setTimeout> | undefined, lastRead = 0, asked = 0, tall = 0, pad = 0, shiftX = 0, shiftY = 0;
   let pace = 1 / 60, late = 0, share = 1; // how long frames take, and the share of particles a slow device keeps
+  let cost = 0, heavy = 0, calmly = false, beat = 0; // how long our own part of a frame takes, and whether to draw only 30 times a second
   const hand = { x: -999, y: -999, vx: 0, vy: 0, at: 0 };
 
   /** Makes the sheet as large as the page. Folded up first, or it would hold a page open that has become shorter. */
@@ -515,7 +516,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
     hand.vy *= Math.exp(-dt / 0.12);
     const stir = Math.hypot(hand.vx, hand.vy) > 20, slow = Math.exp(-dt / 0.9);
     const ease = 1 - Math.exp(-dt / 0.4), hush = 1 - Math.exp(-dt / 0.14); // quieten quickly, return slowly
-    const every = dt < 1 / 40 ? 3 : 1; // the air changes slowly, so a third of the particles look each frame. After a long frame they all do, or they drift onto words
+    const every = dt < 1 / 40 ? 3 : dt < 1 / 25 ? 2 : 1; // the air changes slowly, so only some of the particles look each frame. After a long frame they all do, or they drift onto words
     const shared = wind(W / 2, H / 2, time);
     for (const { scene, particles } of playing) particles.forEach((p, i) => {
       const turn = (tick + i) % every === 0;
@@ -602,20 +603,32 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
     }
     playing.forEach(({ scene, art, particles, melt }, i) => {
       const there = arrive * smooth(0, 1, melt.level);
+      g!.setTransform(scale, 0, 0, scale, 0, 0);
+      g!.imageSmoothingQuality = scene.ready ? 'low' : 'high';
       for (const p of particles) {
         const a = there * p.alpha * mix(scene.thin, 1, p.density);
         if (a > 0.015) scene.draw(g!, p, a, art, view);
       }
       g!.globalAlpha = 1;
+      g!.setTransform(scale, 0, 0, scale, 0, 0);
       if (playing[i + 1]?.scene !== scene) scene.over?.(g!, art, view);
     });
     if (local) soften();
   }
 
-  /** Below about 27 frames a second, let one particle in five go, down to two fifths of them. */
+  /**
+   * Leaves a slow device time for the page itself. When we need long for each frame, or frames come late, draw 30 times a second:
+   * things fall just as fast. Below about 27, also let one particle in five go, down to two fifths of them.
+   */
   function keepUp(real: number) {
     if (real > 0.25) return; // a pause, not a slow frame
     pace = mix(pace, real, 0.05);
+    const slow = calmly ? cost > 0.0025 : cost > 0.004 || pace > 1 / 45;
+    heavy = slow === calmly ? 0 : heavy + 1;
+    if (heavy > (calmly ? 1200 : 90)) { // it may only have been the page that was busy, so try again after a while
+      calmly = !calmly;
+      heavy = 0;
+    }
     late = pace > 1 / 27 ? late + 1 : 0;
     if (late < 60 || share < 0.5) return;
     late = 0;
@@ -788,7 +801,10 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
 
   function loop(at: number) {
     frame = requestAnimationFrame(loop);
-    const real = (at - (last || at)) / 1000, before = local ? along : scroll;
+    if (beat) keepUp((at - beat) / 1000);
+    beat = at;
+    if (calmly && last && at - last < 28) return;
+    const began = performance.now(), real = (at - (last || at)) / 1000, before = local ? along : scroll;
     last = at;
     if (local) {
       const unseen = !target || area.y > scrollY + innerHeight || area.y + area.h < scrollY;
@@ -830,7 +846,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
     const dt = Math.min(real, 0.1);
     step(dt, moved);
     draw(dt);
-    keepUp(real);
+    cost = mix(cost, (performance.now() - began) / 1000, 0.05);
     if (playing.length && (settled() || shown > 0)) return;
     cancelAnimationFrame(frame);
     frame = 0;
@@ -840,7 +856,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
   function resume() {
     cancelAnimationFrame(frame);
     frame = 0;
-    last = 0;
+    last = beat = 0;
     if (local && target) locate();
     moveCanvas();
     if ((document.hidden || !near) && stopping) return remove();

@@ -42,6 +42,12 @@ export function toCanvas(px: Pixels, w: number, h: number) {
   return c;
 }
 
+/** Moves the pen to a place and turns it. One call costs far less than save, translate, rotate and restore. */
+export function turnTo(g: CanvasRenderingContext2D, scale: number, x: number, y: number, angle: number) {
+  const c = scale * Math.cos(angle), s = scale * Math.sin(angle);
+  g.setTransform(c, s, -s, c, scale * x, scale * y);
+}
+
 /** Averages a picture drawn `fine` times too large into one square cell of `out`, with its corner at ox, oy. */
 export function shrink(px: Pixels, cell: number, fine: number, out: Uint8ClampedArray, width: number, ox: number, oy: number) {
   for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) {

@@ -1,5 +1,5 @@
 import { clamp, mix, random, smooth, TAU } from './math.js';
-import { layer } from './pixels.js';
+import { layer, turnTo } from './pixels.js';
 import type { Particle, Scene, SceneDefinition } from './scene.js';
 
 // Dandelion seeds: few, hanging from a round parachute of fine hairs. They sink slowly, and rise when the air moves.
@@ -160,16 +160,13 @@ const definition: SceneDefinition<Seed, Art> = {
     const size = (b.r * 2) / 0.9, wide = size * view.scale;
     const which = b.soft ? 2 : wide < CELL * 0.62 ? 1 : 0, q = b.soft ? CELL / 6 : which ? CELL / 2 : CELL;
     const t = Math.round(clamp((b.tilt + 0.75) / 1.5, 0, 1) * (TILTS - 1));
-    g.save();
-    g.translate(b.x, b.y);
-    g.rotate(b.lean + Math.sin(b.phase) * 0.12);
+    turnTo(g, view.scale, b.x, b.y, b.lean + Math.sin(b.phase) * 0.12);
     for (let light = 0; light < 2; light++) {
       const v = alpha * b.strength * (light ? b.tone : 1 - b.tone);
       if (v < 0.015) continue;
       g.globalAlpha = v;
       g.drawImage(art[light][which], t * q, b.kind * q, q, q, -size / 2, -size / 2, size, size);
     }
-    g.restore();
   },
 };
 

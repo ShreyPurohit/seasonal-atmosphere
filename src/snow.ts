@@ -1,5 +1,5 @@
 import { clamp, mix, random, smooth, TAU, type Random } from './math.js';
-import { blur, toCanvas } from './pixels.js';
+import { blur, layer, toCanvas, turnTo } from './pixels.js';
 import type { Particle, SceneDefinition } from './scene.js';
 import { LAVENDER, makeSky, withSkies, type Sky, type SkyColours } from './sky.js';
 
@@ -56,8 +56,8 @@ interface Flake extends Particle {
 }
 
 interface Art {
-  /** Flakes for dark and for light backgrounds, by blur, then by shape. */
-  flakes: HTMLCanvasElement[][][];
+  /** All flakes on one sheet, since a browser is slow to change pictures: a column for each shape, a row for each blur, first for dark backgrounds, then for light ones. To the right the same at half and at a quarter of the size. */
+  sheet: HTMLCanvasElement;
   sky?: Sky;
 }
 
@@ -65,19 +65,21 @@ const define = (colours?: SkyColours): SceneDefinition<Flake, Art> => ({
   id: 'snow',
   label: 'Snow',
   thin: 0.45,
+  ready: true,
   turns: [0.74, 0.93],
   count: (w, h) => Math.round(clamp((w * h) / 5000, 62, 290)),
   async paint(breathe) {
-    const flakes: Art['flakes'] = [[], []];
-    for (const light of [0, 1]) for (const soft of SOFT) {
-      const rnd = random(7), set: HTMLCanvasElement[] = [];
+    const sheet = layer(KINDS * S * 1.75, SOFT.length * 2 * S), g = sheet.getContext('2d')!;
+    g.imageSmoothingQuality = 'high';
+    for (const light of [0, 1]) for (let soft = 0; soft < SOFT.length; soft++) {
+      const rnd = random(7);
       for (let k = 0; k < KINDS; k++) {
-        set.push(flake(rnd, soft, !!light));
+        const picture = flake(rnd, SOFT[soft], !!light);
+        for (const size of [1, 0.5, 0.25]) g.drawImage(picture, (2 * KINDS * (1 - size) + k * size) * S, (light * SOFT.length + soft) * size * S, S * size, S * size);
         await breathe();
       }
-      flakes[light].push(set);
     }
-    return { flakes, sky: colours && makeSky(colours) };
+    return { sheet, sky: colours && makeSky(colours) };
   },
   make(u, _index, rnd) {
     const z = Math.pow(u, 2.05), near = smooth(0.955, 1, z);
@@ -101,22 +103,16 @@ const define = (colours?: SkyColours): SceneDefinition<Flake, Art> => ({
     b.y += (b.fall + Math.sin(swing * 1.7 + b.phase) * b.fall * 0.16) * dt;
     b.turn += b.spin * dt;
   },
-  draw(g, b, alpha, art) {
+  draw(g, b, alpha, { sheet }, { scale }) {
     const s = (b.r / R) * S * (1 + 0.45 * b.tone);
+    const size = s * scale > S / 2 ? 1 : s * scale > S / 4 ? 0.5 : 0.25, q = S * size; // the stored copy that is just large enough
+    const m = b.soft ? 0 : 1 / 8, w = 1 - 2 * m; // sharp flakes leave a margin empty, and painting nothing takes time too
+    turnTo(g, scale, b.x, b.y, b.r < 2.6 ? 0 : Math.cos(b.turn) * 0.35); // most are too small for their angle to show
     for (let light = 0; light < 2; light++) {
       const v = alpha * (light ? b.tone * Math.pow(b.strength, 0.4) : (1 - b.tone) * b.strength);
       if (v < 0.015) continue;
-      const picture = art.flakes[light][b.soft][b.kind];
       g.globalAlpha = v;
-      if (b.r < 2) { // too small for its angle to show
-        g.drawImage(picture, b.x - s / 2, b.y - s / 2, s, s);
-        continue;
-      }
-      g.save();
-      g.translate(b.x, b.y);
-      g.rotate(Math.cos(b.turn) * 0.35);
-      g.drawImage(picture, -s / 2, -s / 2, s, s);
-      g.restore();
+      g.drawImage(sheet, 2 * KINDS * S * (1 - size) + (b.kind + m) * q, (light * SOFT.length + b.soft + m) * q, w * q, w * q, (-s / 2) * w, (-s / 2) * w, s * w, s * w);
     }
   },
 });

@@ -295,7 +295,7 @@ To see a scene out of season while you build, leave out its dates.
 - There is one atmosphere for the whole page, and one for each [section](#in-one-section). Calling `start` again replaces the one in the same place, unless the new one is outside its dates. For several scenes at once, use [`together`](#two-or-more-at-once), and for one after another, [`byHour`](#through-the-day).
 - Moving the pointer stirs the air, and a click or tap on an empty spot sends a puff.
 - On touch screens it moves with the page while you scroll, so it does not trail behind your finger. The tint does too, so a light header that stays at the top can show pale patches where something dark passes under it. Give that header a `z-index` above 45 to keep it above the scene. With a mouse, nearer pieces move more than far ones.
-- It pauses while the tab is hidden, and draws fewer particles on slow devices.
+- It pauses while the tab is hidden. On slow devices it draws 30 times a second instead of 60, and if that is not enough, fewer particles.
 - After `stop`, only a visitor's saved choice stays, under `seasonal-atmosphere` in local storage.
 - On a server, `start` does nothing.
 

@@ -145,3 +145,28 @@ test('the visitor button can stand on the left and higher up', async ({ page }) 
   expect(panel.x).toBe(16);
   expect(panel.y + panel.height).toBeLessThan(b.y);
 });
+
+test('on a slow device it draws 30 times a second, which leaves time for the page', async ({ page }) => {
+  const drawn = (ms: number) => page.evaluate(async (ms) => {
+    const w = window as any, from = w.draws, at = performance.now();
+    await new Promise((r) => setTimeout(r, ms));
+    return ((w.draws - from) * 1000) / (performance.now() - at);
+  }, ms);
+  await page.evaluate(() => {
+    const w = window as any, clear = CanvasRenderingContext2D.prototype.clearRect;
+    w.draws = w.toil = 0;
+    CanvasRenderingContext2D.prototype.clearRect = function (...a) {
+      if (!this.canvas.classList.contains('air')) return clear.apply(this, a);
+      w.draws++;
+      for (const end = performance.now() + w.toil; performance.now() < end;); // a device that needs long for each frame
+      clear.apply(this, a);
+    };
+  });
+  await begin(page);
+  await showing(page);
+  await page.evaluate(() => { (window as any).toil = 8; });
+  await expect.poll(() => drawn(500), { timeout: 20_000 }).toBeLessThan(37);
+  expect((await ink(page)).all).toBeGreaterThan(0);
+  await page.evaluate(() => window.weather.stop());
+  await nothingLeft(page);
+});
