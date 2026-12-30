@@ -130,7 +130,39 @@ test('mistakes are named', async ({ page }) => {
   await said(() => { window.weather = window.start(window.snow(), { form: '12-01' } as any); }, '"form"', 'on');
   await said(() => { window.weather = window.start(window.snow(), { amount: 'lots' as any }); }, '"lots"', 'on');
   await said(() => { window.weather = window.start(window.snow({ background: 'evning' as any })); }, '"evning"', 'on');
+  await said(() => { window.weather = window.start(window.snow({ backgroud: false } as any)); }, '"backgroud"', 'on');
+  await said(() => { window.weather = window.start(window.snow(), { controls: 'right' as any }); }, '"right"', 'on');
+  await said(() => { window.weather = window.start(window.snow(), { on: 'no' as any }); }, '"on"', 'on');
+  await said(() => { window.weather = window.start(window.snow(), { onChange: 'x' as any }); }, '"onChange"', 'on');
+  await said(() => { window.weather = window.start([]); }, 'no scene', 'stopped');
+  await said(() => { window.weather = window.start(window.snow(), { from: '3-20' }); }, '3-20', 'stopped'); // not out of season
+  await said(() => { window.weather = window.start(window.snow()); window.weather.change({ ammount: 'light' } as any); }, '"ammount"', 'on');
+  await said(() => { window.weather = window.start(window.snow()); window.weather.change({ scene: window.petals as any }); }, 'stays as it is', 'on');
+  expect(warnings.join()).not.toContain('Nothing is shown');
+  await page.evaluate(() => { window.weather = window.start(window.snow()); (window.weather.change as any)(); return window.weather.stop({ fade: false }); }); // harmless
   await nothingLeft(page);
+});
+
+test('a selector that matches nothing is mentioned on every site, and the other notes only at home', async ({ page }) => {
+  const notes: string[] = [];
+  page.on('console', (m) => notes.push(m.text()));
+  await page.route('http://site.example/**', async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace('http://site.example', new URL(home).origin) }) }));
+  const home = page.url();
+  await load(page, 'http://site.example/test/page.html');
+  await setMonth(page, 7);
+  await begin(page, { in: '#heor' });
+  await begin(page, { from: '12-01', to: '02-29' });
+  expect(notes.filter((n) => n.includes('seasonal-atmosphere'))).toHaveLength(1);
+  expect(notes.join()).toContain('#heor');
+});
+
+test('the open panel fits a low screen, wherever the button stands', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await page.evaluate(() => document.documentElement.style.setProperty('--atmosphere-bottom', '90px'));
+  await begin(page);
+  await page.getByRole('button', { name: 'Leaves' }).click();
+  expect((await page.getByRole('group', { name: 'Effects on this page' }).boundingBox())!.y).toBeGreaterThanOrEqual(8);
+  await page.getByRole('button', { name: 'Send a gust' }).click(); // reached by scrolling the panel
 });
 
 test('the visitor button can stand on the left and higher up', async ({ page }) => {

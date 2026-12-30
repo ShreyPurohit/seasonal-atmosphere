@@ -5,7 +5,7 @@ import { clamp, mix, smooth } from './math.js';
 import { CELL, HOST, readPage, type PageMap } from './page.js';
 import { once, partsOf, type Day, type Particle, type Scene, type SceneDefinition, type View } from './scene.js';
 import type { Sky } from './sky.js';
-import { hint, warn } from './tell.js';
+import { hint, note, onlyKnown, warn } from './tell.js';
 import { join, leave, load, refresh, save, type Member } from './visitor.js';
 
 export type Amount = 'light' | 'medium' | 'heavy';
@@ -100,14 +100,15 @@ let lately: { at: number; scroll: number; side: number; page: PageMap } | undefi
  */
 export function start(scenes: Scene | readonly Scene[], options: StartOptions = {}): AtmosphereHandle {
   const none = (state: State): AtmosphereHandle => {
-    if (typeof document !== 'undefined') queueMicrotask(() => options.onChange?.({ state, amount: options.amount ?? 'medium' }));
+    if (typeof document !== 'undefined') queueMicrotask(() => typeof options.onChange === 'function' && options.onChange({ state, amount: options.amount ?? 'medium' }));
     return { state, amount: options.amount ?? 'medium', turnOn() {}, turnOff() {}, change() {}, stop: async () => {} };
   };
   if (typeof document === 'undefined') return none('stopped'); // on a server
   const list = usable(scenes);
   if (!list) return none('stopped');
-  for (const name of Object.keys(options)) if (!OPTIONS.includes(name)) warn(`there is no option "${name}", so it is left out. There are: ${OPTIONS.join(', ')}.`);
-  if (!inSeason(options.from, options.to)) return none('out-of-season');
+  options = checked(options);
+  const today = inSeason(options.from, options.to);
+  if (!today) return none(today === false ? 'out-of-season' : 'stopped');
   const { in: where } = options;
   if (where !== undefined) {
     try {
@@ -121,11 +122,28 @@ export function start(scenes: Scene | readonly Scene[], options: StartOptions = 
   return run(list, options);
 }
 
+/** Names mistakes in the options, and leaves out what cannot be used. */
+function checked(options: StartOptions) {
+  onlyKnown(options, OPTIONS);
+  const good: Record<string, unknown> = { ...options };
+  const check = (name: string, fits: (value: unknown) => boolean, wanted: string) => {
+    if (good[name] === undefined || fits(good[name])) return;
+    warn(`"${name}" must be ${wanted}. Got "${String(good[name])}", so it is left out.`);
+    delete good[name];
+  };
+  const yesOrNo = (value: unknown) => typeof value === 'boolean';
+  check('controls', (value) => yesOrNo(value) || value === 'left', "true, false or 'left'");
+  check('remember', yesOrNo, 'true or false');
+  check('on', yesOrNo, 'true or false');
+  check('onChange', (value) => typeof value === 'function', 'a function');
+  return good as StartOptions;
+}
+
 /** The scenes that can be shown, or nothing at all after a mistake. */
-function usable(scenes: Scene | readonly Scene[]) {
+function usable(scenes: Scene | readonly Scene[], then = 'Nothing is shown.') {
   const all: readonly unknown[] = Array.isArray(scenes) ? scenes : [scenes];
-  if (all.some((s) => typeof s === 'function')) warn('a scene has to be called, as in start(snow()), not start(snow). Nothing is shown.');
-  else if (!all.every((s) => s && typeof (s as Scene).id === 'string')) warn('there is no scene to show. Pass one, as in start(snow()).');
+  if (all.some((s) => typeof s === 'function')) warn('a scene has to be called, as in start(snow()), not start(snow). ' + then);
+  else if (!all.length || !all.every((s) => s && typeof (s as Scene).id === 'string')) warn('there is no scene to show. Pass one, as in start(snow()). ' + then);
   else return once<Scene>(all as Scene[]).filter((s) => !isEmpty(s));
   return undefined;
 }
@@ -299,9 +317,10 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
     get amount() { return AMOUNTS[want.amount]; },
     turnOn: () => turn(true),
     turnOff: () => turn(false),
-    change({ scene, amount }) {
+    change(to = {}) {
       if (signal.aborted || stopping) return;
-      const list = scene && usable(scene);
+      onlyKnown(to, ['scene', 'amount']);
+      const { scene, amount } = to, list = scene && usable(scene, 'The scene stays as it is.');
       if (list?.length && (list.length !== scenes.length || list.some((s, i) => s !== scenes[i]))) {
         scenes = list;
         usual = list[0].id;
@@ -931,7 +950,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
     begun = true;
     seek();
     if (local && !target) {
-      hint(`nothing on the page matches "in" yet (${typeof where === 'string' ? where : 'an element'}). The scene waits for it.`);
+      note(`nothing on the page matches "in" yet (${typeof where === 'string' ? where : 'an element'}). The scene waits for it.`);
       tell();
     }
     size();

@@ -32,7 +32,7 @@
     window.state = state;
     return [
       createElement(Atmosphere, { key: 'a', scene: lists[name], on: state !== 'off', onChange: (now) => { window.last = now; setState(now.state); }, ...props }),
-      state !== 'out-of-season' && createElement('button', { key: 'b', id: 'switch', 'aria-pressed': state === 'on', onClick: () => setState(state === 'off' ? 'on' : 'off') }, 'Weather'),
+      !['out-of-season', 'stopped'].includes(state) && createElement('button', { key: 'b', id: 'switch', 'aria-pressed': state !== 'off', onClick: () => setState(state === 'off' ? 'on' : 'off') }, 'Weather'),
     ];
   };
   Object.assign(window, {

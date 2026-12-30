@@ -18,7 +18,7 @@ color:var(--t);font-size:16px;font-weight:400;font-style:normal;line-height:1.4;
 button{font:inherit;color:inherit;margin:0;min-height:44px;padding:8px 14px;background:var(--s);border:1px solid var(--b);border-radius:6px;cursor:pointer}
 .open{display:flex;align-items:center;gap:8px}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.panel{width:min(300px,calc(100vw - 32px));padding:16px;background:var(--s);border:1px solid var(--b);border-radius:12px}
+.panel{width:min(300px,calc(100vw - 32px));padding:16px;background:var(--s);border:1px solid var(--b);border-radius:12px;max-height:max(140px,calc(100vh - var(--atmosphere-bottom,16px) - 68px));overflow:auto;overscroll-behavior:contain}
 [hidden]{display:none!important}
 fieldset{border:0;margin:0 0 14px;padding:0;min-width:0}
 legend{padding:0;margin-bottom:6px;font-weight:600}

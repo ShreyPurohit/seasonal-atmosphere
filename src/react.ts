@@ -24,7 +24,7 @@ interface Mounted {
   place?: Place;
   begin?: () => AtmosphereHandle;
   /** The last props that count while it runs. */
-  latest?: Pick<AtmosphereProps, 'amount' | 'on' | 'onChange'> & { scenes: readonly Scene[] };
+  latest?: Pick<AtmosphereProps, 'amount' | 'on' | 'onChange'> & { scenes: readonly Scene[]; unknown: object };
   /** The visitor turned it on with a switch of the site. */
   asked?: boolean;
   told?: boolean;
@@ -45,7 +45,7 @@ function settle(place: Place) {
  * Runs a scene while it is mounted, over the whole page or inside one element with `in`. It adds nothing where you place it.
  * One shows at a time in each place: the last one mounted that is within its dates. When it leaves, the one before it returns.
  */
-export function Atmosphere({ scene, in: where, amount, controls, remember, on, onChange, from, to }: AtmosphereProps) {
+export function Atmosphere({ scene, in: where, amount, controls, remember, on, onChange, from, to, ...unknown }: AtmosphereProps) {
   const given = Array.isArray(scene) ? (scene as readonly Scene[]) : [scene as Scene];
   const [scenes, setScenes] = useState(given);
   // `scene={[snow(), rain()]}` is a new list on every render. Only a different scene counts.
@@ -60,7 +60,7 @@ export function Atmosphere({ scene, in: where, amount, controls, remember, on, o
   // After every render: a ref stays the same when it gets another element, and what runs follows the props.
   useEffect(() => {
     const was = me.latest, weather = me.begin && shown.get(me.place)?.begin === me.begin ? shown.get(me.place)!.weather : undefined;
-    me.latest = { scenes, amount, on, onChange };
+    me.latest = { scenes, amount, on, onChange, unknown };
     if (was) {
       if (was.on === false && on) me.asked = true;
       else if (on === false) me.asked = false;
@@ -76,15 +76,17 @@ export function Atmosphere({ scene, in: where, amount, controls, remember, on, o
   });
   const place = ref ? (found ?? undefined) : (where as Place);
   useEffect(() => {
-    if (ref && !found) return;
     const say = (now: Status) => {
       me.heard = now;
       me.latest!.onChange?.(now);
     };
-    if (!inSeason(from, to)) return say({ state: 'out-of-season', amount: me.latest!.amount ?? 'medium' });
+    const amount = me.latest!.amount ?? 'medium', today = inSeason(from, to);
+    if (!today) return say({ state: today === false ? 'out-of-season' : 'stopped', amount });
+    if (ref && !found) return ref.current ? undefined : say({ state: 'waiting', amount });
     const begin = (me.begin = () => {
-      const { scenes, amount, on } = me.latest!;
+      const { scenes, amount, on, unknown } = me.latest!;
       const weather = start(scenes, {
+        ...unknown, // misspelled, so it is named there
         in: place, amount, controls, remember, on: on !== false,
         onChange: (now) => { if (me.begin === begin) say(now); }, // it is also stopped to start anew, which is nobody's business
       });

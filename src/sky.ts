@@ -2,7 +2,7 @@ import { clamp, mix, smooth } from './math.js';
 import { CELL, type PageMap } from './page.js';
 import { blur, layer, toCanvas } from './pixels.js';
 import type { Scene, View } from './scene.js';
-import { warn } from './tell.js';
+import { onlyKnown, warn } from './tell.js';
 
 const STRENGTH = 0.8;
 
@@ -23,7 +23,9 @@ export const LAVENDER: SkyColours = [[190, 194, 234], '#fff0'];
 /** A scene without a sky and with each of them. All are made once, so React sees the same scene on every render. */
 export function withSkies(define: (colours?: SkyColours) => Scene, pale: SkyColours, evening: SkyColours, usual: 'pale' | 'evening') {
   const plain = define(), tinted = { pale: define(pale), evening: define(evening) };
-  return ({ background = true }: BackgroundOptions = {}): Scene => {
+  return (options: BackgroundOptions = {}): Scene => {
+    const { background = true } = options;
+    onlyKnown(options, ['background']);
     if (![true, false, 'pale', 'evening'].includes(background)) warn(`"background" must be true, false, 'pale' or 'evening'. Got "${background}", so the usual one is used.`);
     return background === 'pale' || background === 'evening' ? tinted[background] : background ? tinted[usual] : plain;
   };

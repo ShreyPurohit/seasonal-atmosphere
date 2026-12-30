@@ -247,14 +247,14 @@ const button = document.querySelector('#snow-switch');
 const weather = start(snow(), { from: '12-01', to: '02-29', controls: false, remember: true, onChange: update });
 
 function update() {
-  button.hidden = weather.state === 'out-of-season';
-  button.setAttribute('aria-pressed', weather.state === 'on');
+  button.hidden = ['out-of-season', 'stopped'].includes(weather.state);
+  button.setAttribute('aria-pressed', weather.state !== 'off');
 }
 update();
 
 button.addEventListener('click', () => {
-  if (weather.state === 'on') weather.turnOff();
-  else weather.turnOn();
+  if (weather.state === 'off') weather.turnOn();
+  else weather.turnOff();
 });
 ```
 
@@ -273,8 +273,8 @@ export function SnowSwitch() {
   return (
     <>
       <Atmosphere scene={snow()} controls={false} remember on={state !== 'off'} onChange={(now) => setState(now.state)} />
-      {state !== 'out-of-season' && (
-        <button aria-pressed={state === 'on'} onClick={() => setState(state === 'off' ? 'on' : 'off')}>Snow</button>
+      {state !== 'out-of-season' && state !== 'stopped' && (
+        <button aria-pressed={state !== 'off'} onClick={() => setState(state === 'off' ? 'on' : 'off')}>Snow</button>
       )}
     </>
   );
@@ -283,7 +283,11 @@ export function SnowSwitch() {
 
 ## When nothing shows
 
-Look in the browser's console. A mistake, such as a misspelled option, always leaves a warning. On your own computer you also see a note when a scene is out of season, waits for its element, or is off because the device asks for less motion. Your visitors do not see those notes.
+Look in the browser's console:
+
+- A misspelled option or a value that does not fit leaves a warning.
+- If nothing on the page matches `in`, a note says so. That may be right, when only some pages have the element, or it may be a typing mistake.
+- On your own computer, a note also says when a scene is out of season, or off because the device asks for less motion. Visitors of your site do not get those two.
 
 To see a scene out of season while you build, leave out its dates.
 

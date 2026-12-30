@@ -135,3 +135,27 @@ test('React: another scene or amount blends in, without an empty moment or a new
   await expect(page.getByRole('button', { name: 'Snow' })).toBeVisible();
   await expect(page.locator('[data-first]')).toHaveCount(1);
 });
+
+test('React: a section that is not there yet is reported, and the switch still answers', async ({ page }) => {
+  const now = () => page.evaluate(() => window.state);
+  await page.evaluate(() => window.showSwitch('leaves', { in: { current: null } }));
+  await expect.poll(now).toBe('waiting');
+  await page.evaluate(() => window.showSwitch('leaves', { in: '#later' }));
+  await expect.poll(now).toBe('waiting');
+  await expect(page.locator('#switch')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#switch').click();
+  await expect(page.locator('#switch')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#switch').click();
+  await expect.poll(now).toBe('waiting');
+  await page.evaluate(() => document.body.insertAdjacentHTML('afterbegin', '<section id="later" style="height:300px"></section>'));
+  await expect.poll(now).toBe('on');
+});
+
+test('React: a misspelled prop is named, and a wrong date is not out of season', async ({ page }) => {
+  const warnings: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'warning') warnings.push(m.text()); });
+  await page.evaluate(() => window.showSwitch('leaves', { ammount: 'heavy' } as any));
+  await expect.poll(() => warnings.join()).toContain('"ammount"');
+  await page.evaluate(() => window.showSwitch('leaves', { from: '3-20' }));
+  await expect.poll(() => page.evaluate(() => window.state)).toBe('stopped');
+});
