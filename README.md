@@ -67,8 +67,8 @@ Load it as a module, in any page. Always name the version:
 
 ```html
 <script type="module">
-  import { start } from 'https://cdn.jsdelivr.net/npm/seasonal-atmosphere@0.5.0/dist/index.js';
-  import { snow } from 'https://cdn.jsdelivr.net/npm/seasonal-atmosphere@0.5.0/dist/snow.js';
+  import { start } from 'https://cdn.jsdelivr.net/npm/seasonal-atmosphere@0.5.1/dist/index.js';
+  import { snow } from 'https://cdn.jsdelivr.net/npm/seasonal-atmosphere@0.5.1/dist/snow.js';
 
   start(snow());
 </script>
