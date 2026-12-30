@@ -182,6 +182,7 @@ start(petals(), { in: '#spring' });
 - What falls comes and goes gently at the top and bottom of the element. A background tint fills the element and stops at its edge, round corners included.
 - A scene rests while its element is far off the screen. Several on the screen at once cost more than one, so two or three are plenty.
 - An element inside a box that scrolls by itself, such as a carousel, is not cut off at the edge of that box.
+- A scene lies on top of the page, so it also shows over a sticky header while its section passes underneath. Give the header a `z-index` above 45 to keep it clear.
 - A scene over the whole page still covers every section, so use one or the other.
 
 In React, `in` also takes a ref: `<Atmosphere scene={snow()} in={hero} />`.

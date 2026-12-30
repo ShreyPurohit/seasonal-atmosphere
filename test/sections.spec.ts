@@ -130,6 +130,15 @@ test('follows its element when the page changes, and never holds the page open',
   expect(spare).toBeLessThanOrEqual(1);
 });
 
+test('the page gets shorter when an element goes while its scene is on the screen', async ({ page }) => {
+  await sections(page);
+  await put(page, 'petals', '#tall');
+  await page.evaluate(() => document.getElementById('tall')!.scrollIntoView({ behavior: 'instant' }));
+  await drawing(page, 'tall');
+  await page.evaluate(() => { document.getElementById('tall')!.remove(); document.getElementById('gap')!.remove(); });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - Math.max(innerHeight, Math.ceil(document.getElementById('card')!.getBoundingClientRect().bottom + scrollY)))).toBeLessThanOrEqual(1);
+});
+
 test('a selector waits for its element, and finds the next one when a single-page site changes page', async ({ page }) => {
   const said: string[] = [];
   page.on('console', (m) => said.push(m.text()));
