@@ -5,34 +5,53 @@ import { clamp, mix, smooth } from './math.js';
 import { CELL, HOST, readPage, type PageMap } from './page.js';
 import { once, partsOf, type Day, type Particle, type Scene, type SceneDefinition, type View } from './scene.js';
 import type { Sky } from './sky.js';
-import { join, leave, load, refresh, type Member } from './visitor.js';
+import { hint, warn } from './tell.js';
+import { join, leave, load, refresh, save, type Member } from './visitor.js';
+
+export type Amount = 'light' | 'medium' | 'heavy';
+/**
+ * `on`: it shows, or is about to. `off`: a visitor or the site turned it off, or the device asks for less motion.
+ * `waiting`: the element that `in` names is not on the page. `out-of-season`: today is outside its dates.
+ * `stopped`: it is gone, or it could not start.
+ */
+export type State = 'on' | 'off' | 'waiting' | 'out-of-season' | 'stopped';
+/** What an atmosphere does at the moment. */
+export interface Status {
+  readonly state: State;
+  readonly amount: Amount;
+}
 
 export interface StartOptions {
   /** How much is in the air. Default: `medium`. */
-  amount?: 'light' | 'medium' | 'heavy';
-  /** Show the small visitor button. If you turn it off, give visitors another way to stop the scene. Default: true. */
-  controls?: boolean;
-  /** Keep the visitor's choice for their next page or visit, in their own browser. Default: true. */
-  remember?: boolean;
+  amount?: Amount | undefined;
+  /** Show the small visitor button: `true` on the right, `'left'` on the left. If you turn it off, give visitors another way to stop the scene. Default: true. */
+  controls?: boolean | 'left' | undefined;
+  /** Keep the visitor's choice for their next page or visit, in their own browser. Default: true, or false without the visitor button. */
+  remember?: boolean | undefined;
+  /** `false` starts it switched off, until `turnOn` or the visitor button. A choice that was kept goes first. Default: true. */
+  on?: boolean | undefined;
+  /** Hears when something else shows than you asked for, or when that changes later: by the visitor button, for one. */
+  onChange?: ((now: Status) => void) | undefined;
   /**
    * First and last day of the year to show anything, as month and day: `from: '12-01', to: '02-29'`.
    * Both days count, on the visitor's own calendar, and the range repeats every year. Checked once, on `start`.
    */
-  from?: string;
-  to?: string;
+  from?: string | undefined;
+  to?: string | undefined;
   /**
    * Keeps the scene inside one element: `in: '#hero'`, or the element itself. Default: the whole page.
    * Each element can have a scene of its own. A selector means the first element that it matches, also when that appears later.
    */
-  in?: string | Element;
-  /**
-   * Say that the visitor asked for this just now, with a switch of your own. It then also shows on a device that asks for less motion,
-   * and in spite of an earlier Off. Never set it when the page loads by itself. Default: false.
-   */
-  byVisitor?: boolean;
+  in?: string | Element | undefined;
 }
 
-export interface AtmosphereHandle {
+export interface AtmosphereHandle extends Status {
+  /** For a switch of your own. Only call it when the visitor asks for it: it also shows on a device that asks for less motion. */
+  turnOn(): void;
+  /** Fades out, but can come back with `turnOn`. */
+  turnOff(): void;
+  /** Another scene or amount, while it runs. One blends into the other. It goes before what the visitor chose earlier. */
+  change(to: { scene?: Scene | readonly Scene[] | undefined; amount?: Amount | undefined }): void;
   /**
    * Fades out, then removes everything from the page. Resolves once it is gone.
    * Pass `{ fade: false }` to remove it at once, before `stop` returns.
@@ -41,9 +60,10 @@ export interface AtmosphereHandle {
 }
 
 const CANVAS_CSS = `.sheet{position:absolute;top:0;left:0;overflow:hidden;overflow:clip;pointer-events:none}.sheet *{position:absolute;top:0;left:0;width:100%;height:100%}.air{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}.sheet .air{position:absolute;inset:0 auto auto 0;height:auto}.sky{z-index:39;overflow:hidden;mix-blend-mode:multiply}.sheet.in{overflow:visible}.place{overflow:hidden;overflow:clip}[hidden]{display:none!important}@media print{*{display:none!important}}`;
-const AMOUNTS = ['light', 'medium', 'heavy'];
+const AMOUNTS: readonly Amount[] = ['light', 'medium', 'heavy'];
+const OPTIONS = ['amount', 'controls', 'remember', 'on', 'onChange', 'from', 'to', 'in'];
 const DENSITY = [0.45, 1, 1.7];
-const FADE_IN = 3, FADE_OUT = 0.7, MELT = 6; // seconds. A change by the clock is slow: nobody asked for it, so it should not startle
+const FADE_IN = 3, FADE_OUT = 0.7, MELT = 6, CHANGE = 1.4; // seconds. A change by the clock is slow: nobody asked for it, so it should not startle
 
 /** A scene that is showing. There are several after `together`, and while one melts into another. */
 interface Part {
@@ -79,23 +99,44 @@ let lately: { at: number; scroll: number; side: number; page: PageMap } | undefi
  * There is one atmosphere for the page and one for each element: starting again replaces the last one there. Outside its dates it changes nothing.
  */
 export function start(scenes: Scene | readonly Scene[], options: StartOptions = {}): AtmosphereHandle {
-  const nothing = { stop: async () => {} };
-  if (typeof document === 'undefined') return nothing; // on a server
-  if (!inSeason(options.from, options.to)) return nothing;
+  const none = (state: State): AtmosphereHandle => {
+    if (typeof document !== 'undefined') queueMicrotask(() => options.onChange?.({ state, amount: options.amount ?? 'medium' }));
+    return { state, amount: options.amount ?? 'medium', turnOn() {}, turnOff() {}, change() {}, stop: async () => {} };
+  };
+  if (typeof document === 'undefined') return none('stopped'); // on a server
+  const list = usable(scenes);
+  if (!list) return none('stopped');
+  for (const name of Object.keys(options)) if (!OPTIONS.includes(name)) warn(`there is no option "${name}", so it is left out. There are: ${OPTIONS.join(', ')}.`);
+  if (!inSeason(options.from, options.to)) return none('out-of-season');
   const { in: where } = options;
   if (where !== undefined) {
     try {
       if (typeof where === 'string') document.querySelector(where);
       else if (!(where instanceof Element)) throw where;
     } catch {
-      console.warn(`seasonal-atmosphere: "in" must be a CSS selector such as "#hero", or an element. Got ${typeof where === 'string' ? `"${where}"` : String(where)}, so nothing is shown.`);
-      return nothing;
+      warn(`"in" must be a CSS selector such as "#hero", or an element. Got ${typeof where === 'string' ? `"${where}"` : String(where)}, so nothing is shown.`);
+      return none('stopped');
     }
   } else void here[RUNNING]?.stop();
-  return run(once<Scene>(Array.isArray(scenes) ? scenes : [scenes]).filter((s) => !isEmpty(s)), options);
+  return run(list, options);
 }
 
-function run(scenes: Scene[], { amount = 'medium', controls = true, remember = true, in: where, byVisitor = false }: StartOptions): AtmosphereHandle {
+/** The scenes that can be shown, or nothing at all after a mistake. */
+function usable(scenes: Scene | readonly Scene[]) {
+  const all: readonly unknown[] = Array.isArray(scenes) ? scenes : [scenes];
+  if (all.some((s) => typeof s === 'function')) warn('a scene has to be called, as in start(snow()), not start(snow). Nothing is shown.');
+  else if (!all.every((s) => s && typeof (s as Scene).id === 'string')) warn('there is no scene to show. Pass one, as in start(snow()).');
+  else return once<Scene>(all as Scene[]).filter((s) => !isEmpty(s));
+  return undefined;
+}
+
+function amountOf(amount: Amount) {
+  const at = AMOUNTS.indexOf(amount);
+  if (at < 0) warn(`"amount" must be 'light', 'medium' or 'heavy'. Got "${amount}", so it is medium.`);
+  return at < 0 ? 1 : at;
+}
+
+function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in: where, on = true, onChange }: StartOptions): AtmosphereHandle {
   // Everything that outlives a function call is released through this one controller, or in `remove`.
   const life = new AbortController(), { signal } = life;
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -238,14 +279,44 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     art.clear();
     if (here[RUNNING] === atmosphere) delete here[RUNNING];
     if (target && sections().get(target) === atmosphere) sections().delete(target);
+    tell();
     gone();
   }
+  const status = (): State => (signal.aborted || stopping ? 'stopped' : want.scene === null ? 'off' : local && begun && !target ? 'waiting' : 'on');
+  let told: Status = { state: on ? 'on' : 'off', amount }, telling = false;
+  /** Lets the site know, once things have come to rest. */
+  function tell() {
+    if (!onChange || telling) return;
+    telling = true;
+    queueMicrotask(() => {
+      telling = false;
+      const { state, amount } = atmosphere;
+      if (state !== told.state || amount !== told.amount) onChange(told = { state, amount });
+    });
+  }
   const atmosphere: AtmosphereHandle = {
+    get state() { return status(); },
+    get amount() { return AMOUNTS[want.amount]; },
+    turnOn: () => turn(true),
+    turnOff: () => turn(false),
+    change({ scene, amount }) {
+      if (signal.aborted || stopping) return;
+      const list = scene && usable(scene);
+      if (list?.length && (list.length !== scenes.length || list.some((s, i) => s !== scenes[i]))) {
+        scenes = list;
+        usual = list[0].id;
+        if (want.scene !== null) want.scene = usual;
+        byClock = scenes.some((s) => 'hours' in s);
+      }
+      set(amount === undefined ? {} : { amount: amountOf(amount) }, false);
+      if (begun) onTheHour();
+    },
     stop({ fade = true } = {}) {
       const visible = near && playing.length && shown > 0 && !document.hidden;
       if (!fade || !visible) remove();
       else if (!stopping) {
         stopping = true;
+        tell();
         if (member) leave(member);
         later(remove, FADE_OUT * 1000 + 800); // browsers may pause animation, and then the fade would never end
       }
@@ -254,22 +325,21 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   };
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  // Without the visitor button there is no way to change a remembered choice, so it is not used.
-  const memory = remember && controls;
+  // Without the visitor button a choice is only kept if the site says so: it needs a switch of its own to change it.
+  const memory = remember ?? controls !== false;
   const kept = memory ? load(scenes) : {};
-  if (byVisitor && kept.scene === null) delete kept.scene;
-  let chosen = byVisitor || kept.scene !== undefined;
+  let chosen = !on || kept.scene !== undefined, begun = false;
   // Reduced motion means off, unless the visitor turns it on themselves.
   const want: Wanted = {
-    scene: kept.scene !== undefined ? kept.scene : calm.matches && !byVisitor ? null : (scenes[0]?.id ?? null),
-    amount: kept.amount ?? Math.max(0, AMOUNTS.indexOf(amount)),
+    scene: kept.scene !== undefined ? kept.scene : calm.matches || !on ? null : (scenes[0]?.id ?? null),
+    amount: kept.amount ?? amountOf(amount),
   };
-  let now: Wanted = { scene: null, amount: 1 };
+  let now: Wanted = { scene: null, amount: 1 }, from = scenes; // what shows, and the list that it is from
   let playing: Part[] = [], current = NONE; // `current` is what is meant to show, once nothing melts any more
   const tints = new Map<Sky, Melt>(); // one, or two while one melts into the other
   const art = new Map<SceneDefinition, unknown>();
-  let painting = false, melting = false, preparing = false, turn = 0, clock: ReturnType<typeof setTimeout> | undefined;
-  const byClock = scenes.some((s) => 'hours' in s);
+  let painting = false, melting = false, preparing = false, blending = false, turns = 0, meltTime = MELT, clock: ReturnType<typeof setTimeout> | undefined;
+  let byClock = scenes.some((s) => 'hours' in s);
   let member: Member | undefined, usual = want.scene ?? scenes[0]?.id ?? '';
 
   let W = 0, H = 0, scale = 1, page: PageMap;
@@ -560,7 +630,9 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     if (tall !== height) read();
   }
 
-  const settled = () => !stopping && want.scene === now.scene && want.amount === now.amount;
+  const settled = () => !stopping && want.scene === now.scene && want.amount === now.amount && from === scenes;
+  /** Whether what shows can turn into what is wanted, without an empty moment in between. */
+  const blends = () => !stopping && want.scene !== null && now.scene !== null && playing.length > 0 && shown > 0;
 
   /** Paints the artwork that is still missing. */
   async function prepare(coming: readonly SceneDefinition[]) {
@@ -637,12 +709,13 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   /** The old scene has faded out: bring in the new one. */
   async function swap() {
     painting = true;
-    melting = preparing = false;
-    turn++; // a change by the clock that is still being painted is out of date now
-    const next = { ...want }, coming = partsNow(scenes.find((s) => s.id === next.scene));
+    melting = preparing = blending = false;
+    turns++; // a change by the clock that is still being painted is out of date now
+    const next = { ...want }, list = scenes, coming = partsNow(list.find((s) => s.id === next.scene));
     await prepare(coming);
     if (signal.aborted) return;
     now = next;
+    from = list;
     playing = [];
     for (const sky of tints.keys()) sky.hide();
     tints.clear();
@@ -680,17 +753,37 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     if (coming.length === current.length && coming.every((s, i) => s === current[i])) return;
     if (!playing.length) return void swap(); // out of an empty hour, a scene arrives as usual
     preparing = true;
-    const mine = ++turn;
+    const mine = ++turns;
     void prepare(coming).then(() => {
-      if (signal.aborted || mine !== turn) return;
+      if (signal.aborted || mine !== turns) return;
       preparing = false;
       melting = true;
+      meltTime = MELT;
       bring(coming);
+    });
+  }
+
+  /** Turns what shows into what is wanted. A change that is still going on is hurried along first. */
+  function blend() {
+    meltTime = CHANGE;
+    if (melting || blending) return;
+    blending = true;
+    const mine = ++turns, next = { ...want }, list = scenes, coming = partsNow(list.find((s) => s.id === next.scene));
+    void prepare(coming).then(() => {
+      if (signal.aborted || mine !== turns) return;
+      preparing = blending = false;
+      if (!blends()) return;
+      now = next;
+      from = list;
+      melting = true;
+      bring(coming);
+      onTheHour();
     });
   }
 
   function label() {
     if (member) refresh();
+    tell();
   }
 
   function loop(at: number) {
@@ -717,11 +810,13 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     const moved = (local ? along : scroll) - before;
     // On touch screens, read on well before a swipe gets to the end of what is known.
     if (!page.covers(scrollY, glued ? innerHeight * 0.9 : 0) && performance.now() - lastRead > (glued ? 150 : 250)) readNow();
-    shown = clamp(shown + (settled() ? real / FADE_IN : -real / FADE_OUT), 0, 1); // timed by the clock, so slow devices are not left waiting
+    const same = settled(), turning = !same && blends();
+    if (turning) blend();
+    shown = clamp(shown + (same || turning ? real / FADE_IN : -real / FADE_OUT), 0, 1); // timed by the clock, so slow devices are not left waiting
     if (tick % 30 === 0) measure();
     if (melting) {
       let busy = false;
-      const part = Math.min(real, 0.25) / MELT; // a computer that wakes up still shows the whole change
+      const part = Math.min(real, 0.25) / meltTime; // a computer that wakes up still shows the whole change
       for (const melt of [...playing.map((p) => p.melt), ...tints.values()]) {
         melt.level = clamp(melt.level + (melt.stays ? part : -part), 0, 1);
         busy ||= melt.level !== Number(melt.stays);
@@ -760,7 +855,17 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     usual = want.scene ?? usual;
     if (byVisitor) chosen = true;
     label();
-    if (!frame) resume();
+    if (!frame && begun) resume();
+  }
+  /** The visitor used a switch of the site itself. */
+  function turn(on: boolean) {
+    if (signal.aborted || stopping) return;
+    if (on === (want.scene !== null)) {
+      chosen = true;
+      return;
+    }
+    set({ scene: on ? usual : null });
+    if (memory) save({ scene: on ? (scenes.length > 1 ? usual : true) : null, amount: want.amount });
   }
 
   function puff(x: number, y: number) {
@@ -799,14 +904,20 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
     (local ? origin : glued ? sheet : root).append(canvas);
     const showing = () => scenes.find((s) => s.id === want.scene);
     if (controls) join(member = {
-      root, scenes, memory, want, set,
+      root, memory, want, set,
+      left: controls === 'left',
+      get scenes() { return scenes; },
       gust: () => (gust = 1),
       usual: () => usual,
       name: () => partsNow(showing()).map((s) => s.label).join(' + ') || showing()?.label,
       away: () => (local && !target) || (scenes.length === 1 && !partsNow(scenes[0]).length),
     });
+    begun = true;
     seek();
-    if (local && !target) console.warn(`seasonal-atmosphere: nothing on the page matches "in" yet (${typeof where === 'string' ? where : 'an element'}). The scene waits for it.`);
+    if (local && !target) {
+      hint(`nothing on the page matches "in" yet (${typeof where === 'string' ? where : 'an element'}). The scene waits for it.`);
+      tell();
+    }
     size();
     document.body.append(host);
 
@@ -861,7 +972,8 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember = t
   }
 
   if (!local) here[RUNNING] = atmosphere;
-  if (!controls && calm.matches && !byVisitor) console.info('seasonal-atmosphere: this device asks for less motion, so nothing is shown. When a visitor turns it on with your own switch, start it with byVisitor: true.');
+  if (!controls && want.scene === null && on && calm.matches) hint('this device asks for less motion, so nothing is shown. Call turnOn() when the visitor asks for it with your own switch.');
+  tell();
   if (!g || !scenes.length || !host.attachShadow || (local && !watch)) remove(); // show nothing rather than something broken
   else if (document.body) begin();
   else document.addEventListener('DOMContentLoaded', begin, { once: true, signal });

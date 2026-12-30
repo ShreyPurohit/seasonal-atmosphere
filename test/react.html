@@ -7,7 +7,7 @@
 <p id="words">Words that must stay clear.</p>
 <div id="root"></div>
 <script type="module">
-  import { createElement, createRoot, StrictMode, useRef } from 'react';
+  import { createElement, createRoot, StrictMode, useRef, useState } from 'react';
   import { Atmosphere } from 'seasonal-atmosphere/react.js';
   import { leaves } from 'seasonal-atmosphere/leaves.js';
   import { byHour } from 'seasonal-atmosphere/by-hour.js';
@@ -25,7 +25,18 @@
     const mine = useRef(null);
     return [on && createElement('section', { ref: mine, key: 'it', id: 'mine', style: { height: 300 } }), component(name, { in: mine })];
   };
+  const lists = Object.fromEntries(Object.entries(scenes).map(([name, make]) => [name, make()]));
+  /** The switch from the README, with everything that a site might change. */
+  const Switch = ({ name, ...props }) => {
+    const [state, setState] = useState('on');
+    window.state = state;
+    return [
+      createElement(Atmosphere, { key: 'a', scene: lists[name], on: state !== 'off', onChange: (now) => { window.last = now; setState(now.state); }, ...props }),
+      state !== 'out-of-season' && createElement('button', { key: 'b', id: 'switch', 'aria-pressed': state === 'on', onClick: () => setState(state === 'off' ? 'on' : 'off') }, 'Weather'),
+    ];
+  };
   Object.assign(window, {
+    showSwitch: (name, props) => root.render(createElement(StrictMode, null, createElement(Switch, { name, ...props }))),
     showLate: (name, on) => { document.body.prepend(document.getElementById('root')); root.render(createElement(StrictMode, null, createElement(Late, { name, on }))); },
     showRef: (name) => { document.body.prepend(document.getElementById('root')); root.render(createElement(StrictMode, null, createElement(Mine, { name }))); },
     leaves,

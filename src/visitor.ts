@@ -6,6 +6,8 @@ export interface Member {
   /** Where the button can stand. */
   readonly root: ShadowRoot;
   readonly scenes: readonly Scene[];
+  /** On which side of the screen the button stands. */
+  readonly left: boolean;
   /** Whether the visitor's choice is kept for the next page. */
   readonly memory: boolean;
   readonly want: Readonly<Wanted>;
@@ -24,6 +26,7 @@ interface Visitor {
   panel?: ReturnType<typeof addControls>;
   /** What the panel was made for. */
   owner?: Member;
+  scenes?: readonly Scene[];
   many?: boolean;
 }
 
@@ -46,7 +49,7 @@ export function load(scenes: readonly Scene[]): Partial<Wanted> {
   return kept;
 }
 
-function save(value: { scene: string | boolean | null; amount?: number }) {
+export function save(value: { scene: string | boolean | null; amount?: number }) {
   try {
     localStorage.setItem(KEY, JSON.stringify(value));
   } catch {
@@ -65,9 +68,9 @@ export function refresh() {
   const v = here[VISITOR];
   if (!v) return;
   const { members } = v, owner = members[0], many = members.length > 1;
-  if (v.owner !== owner || v.many !== many) {
+  if (v.owner !== owner || v.many !== many || (!many && v.scenes !== owner?.scenes)) {
     v.panel?.remove();
-    Object.assign(v, { owner, many, panel: undefined });
+    Object.assign(v, { owner, many, scenes: owner?.scenes, panel: undefined });
     if (!owner) return void delete here[VISITOR];
     v.panel = addControls(owner.root, many ? ALL : owner.scenes, (change) => {
       if (many) {
@@ -78,7 +81,7 @@ export function refresh() {
         owner.set(change);
         if (owner.memory) save(owner.want);
       }
-    }, () => members.forEach((m) => m.gust()));
+    }, () => members.forEach((m) => m.gust()), owner.left);
   }
   if (many) {
     const want = common(members);

@@ -140,31 +140,6 @@ test('Escape closes the panel but leaves the focus alone when it is elsewhere on
   await expect(page.locator('#field')).toBeFocused();
 });
 
-test('a switch of the site itself can start a scene in spite of reduced motion, once the visitor asked for it', async ({ page }) => {
-  const said: string[] = [];
-  page.on('console', (m) => said.push(m.text()));
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await begin(page, { controls: false });
-  await page.waitForTimeout(400);
-  expect((await ink(page)).all).toBe(-1); // never by itself
-  expect(said.join()).toContain('byVisitor');
-  await begin(page, { controls: false, byVisitor: true });
-  await showing(page);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.waitForTimeout(1200);
-  expect((await ink(page)).all).toBeGreaterThan(0); // the visitor's own choice stands
-  await page.evaluate(() => window.weather.stop());
-  await nothingLeft(page);
-});
-
-test('what the visitor asked for wins over a remembered Off', async ({ page }) => {
-  await page.evaluate(() => localStorage.setItem('seasonal-atmosphere', '{"scene":null,"amount":0}'));
-  await begin(page, { byVisitor: true });
-  await showing(page);
-  await expect(page.getByRole('button', { name: 'Leaves' })).toBeVisible();
-});
-
 test('visitor choices work by keyboard and are remembered', async ({ page }) => {
   await begin(page);
   await showing(page);
@@ -481,6 +456,8 @@ for (const [today, from, to, shown] of [
   ['2026-12-20T12:00:00', '12-01', undefined, true],
   ['2026-12-20T12:00:00', undefined, '02-28', false],
   ['2026-10-01T12:00:00', '22-09', '11-30', false], // a mistake shows nothing, and says so
+  ['2026-11-30T12:00:00', '09-22', '11-31', true], // day 31 is the end of any month
+  ['2026-12-01T12:00:00', '09-22', '11-31', false],
 ] as const) {
   test(`dates: ${today.slice(5, 10)} is ${shown ? 'inside' : 'outside'} ${from} to ${to}`, async ({ browser }) => {
     test.skip(test.info().project.name !== 'chromium', 'plain date arithmetic, the same everywhere');

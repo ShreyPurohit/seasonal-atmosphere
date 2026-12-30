@@ -1,4 +1,6 @@
-const DAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+import { hint, warn } from './tell.js';
+
+const DAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/; // day 31 is the end of any month
 
 /**
  * Whether a date falls between two days of the year, both included, on the visitor's own calendar.
@@ -6,10 +8,12 @@ const DAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
  */
 export function inSeason(from = '01-01', to = '12-31', now = new Date()) {
   if (!DAY.test(from) || !DAY.test(to)) {
-    console.warn(`seasonal-atmosphere: "from" and "to" must look like "09-22" (month, then day). Got "${from}" and "${to}", so nothing is shown.`);
+    warn(`"from" and "to" must look like "09-22" (month, then day). Got "${from}" and "${to}", so nothing is shown.`);
     return false;
   }
   const two = (n: number) => String(n).padStart(2, '0');
   const today = `${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-  return from <= to ? from <= today && today <= to : today >= from || today <= to;
+  const inside = from <= to ? from <= today && today <= to : today >= from || today <= to;
+  if (!inside) hint(`today is outside ${from} to ${to}, so that scene is not shown. To see it while you build, leave out its dates.`);
+  return inside;
 }

@@ -1,4 +1,5 @@
 import { partsOf, type Day, type Scene, type SceneDefinition } from './scene.js';
+import { warn } from './tell.js';
 
 const made: { entries: readonly [string, Scene | null][]; scene: Scene }[] = [];
 
@@ -17,7 +18,7 @@ export function byHour(hours: { readonly [hour: number]: Scene | null }): Scene 
   for (const [key, scene] of entries) {
     const hour = Number(key);
     if (Number.isInteger(hour) && hour >= 0 && hour < 24) day.push([hour, scene ? partsOf(scene) : []]);
-    else console.warn(`seasonal-atmosphere: byHour takes whole hours from 0 to 23. Got "${key}", so it is left out.`);
+    else warn(`byHour takes whole hours from 0 to 23. Got "${key}", so it is left out.`);
   }
   day.sort((a, b) => a[0] - b[0]);
   const scene: Day = { id: day.map(([h, parts]) => `${h}:${parts.map((s) => s.id).join('+')}`).join(), label: 'Through the day', hours: day };

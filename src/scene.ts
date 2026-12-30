@@ -1,5 +1,6 @@
 import type { Random } from './math.js';
 import type { PageMap } from './page.js';
+import { warn } from './tell.js';
 
 /** A scene to pass to `start`, such as the result of `leaves()`. */
 export interface Scene {
@@ -85,7 +86,7 @@ export interface Day extends Scene {
 /** What a scene is made of. A whole day cannot be part of something else. */
 export function partsOf(scene: Scene): readonly SceneDefinition[] {
   if ('hours' in scene) {
-    console.warn('seasonal-atmosphere: byHour cannot go inside together or another byHour, so it is left out. Put together inside byHour instead.');
+    warn('byHour cannot go inside together or another byHour, so it is left out. Put together inside byHour instead.');
     return [];
   }
   return 'parts' in scene ? (scene as Mix).parts : [scene as SceneDefinition];
@@ -95,7 +96,7 @@ export function partsOf(scene: Scene): readonly SceneDefinition[] {
 export function once<S extends Scene>(scenes: readonly S[]): S[] {
   return scenes.filter((scene, i) => {
     const first = scenes.findIndex((s) => s.id === scene.id) === i;
-    if (!first) console.warn(`seasonal-atmosphere: "${scene.label}" is there more than once. Only the first one is used.`);
+    if (!first) warn(`"${scene.label}" is there more than once. Only the first one is used.`);
     return first;
   });
 }

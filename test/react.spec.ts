@@ -1,10 +1,13 @@
 import { expect } from '@playwright/test';
 import type { AtmosphereProps } from '../src/react.js';
-import { hosts, load, nothingLeft, setMonth, showing, test } from './helpers.js';
+import { hosts, ink, least, load, nothingLeft, setMonth, showing, test } from './helpers.js';
 
 declare global {
   interface Window {
     show(name: 'leaves' | 'snow' | 'both' | 'pair' | 'day' | null, props?: Partial<AtmosphereProps>): void;
+    showSwitch(name: 'leaves' | 'snow' | 'both', props?: Partial<AtmosphereProps>): void;
+    state: string;
+    last: { state: string; amount: string };
     showAll(...list: ['leaves' | 'snow', Partial<AtmosphereProps>?][]): void;
   }
 }
@@ -81,3 +84,54 @@ for (const winterFirst of [true, false]) {
     await nothingLeft(page);
   });
 }
+
+test('React: a switch of the site turns it off and on, and follows what really happens', async ({ page }) => {
+  const pressed = (on: boolean) => expect(page.locator('#switch')).toHaveAttribute('aria-pressed', String(on));
+  await page.evaluate(() => window.showSwitch('leaves'));
+  await showing(page);
+  await page.locator('#switch').click();
+  await expect.poll(async () => (await ink(page)).all).toBe(-1);
+  await pressed(false);
+  await page.getByRole('button', { name: 'Effects off' }).click(); // the visitor button and the switch agree
+  await page.getByRole('radio', { name: 'Leaves' }).check({ force: true });
+  await pressed(true);
+  await showing(page);
+  await page.evaluate(() => window.showSwitch('leaves', { from: '01-01', to: '12-31' }));
+  await pressed(true);
+});
+
+test('React: with reduced motion the switch starts off, and works', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => window.showSwitch('leaves', { controls: false }));
+  await expect(page.locator('#switch')).toHaveAttribute('aria-pressed', 'false');
+  await page.waitForTimeout(500);
+  expect((await ink(page)).all).toBe(-1);
+  await page.locator('#switch').click();
+  await showing(page);
+});
+
+test('React: outside its dates the site hears it, and hears when that ends', async ({ page }) => {
+  await setMonth(page, 7);
+  await page.evaluate(() => window.showSwitch('leaves', { from: '09-22', to: '11-30' }));
+  await expect.poll(() => page.evaluate(() => window.state)).toBe('out-of-season');
+  await expect(page.locator('#switch')).toHaveCount(0);
+  await page.evaluate(() => window.showSwitch('leaves'));
+  await expect(page.locator('#switch')).toHaveAttribute('aria-pressed', 'true');
+  await showing(page);
+});
+
+test('React: another scene or amount blends in, without an empty moment or a new start', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('seasonal-atmosphere', '{"scene":"leaves","amount":0}'));
+  await page.evaluate(() => window.showSwitch('leaves'));
+  await expect.poll(() => page.evaluate(() => window.last?.amount)).toBe('light');
+  await showing(page);
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => document.querySelector('[data-seasonal-atmosphere]')!.setAttribute('data-first', ''));
+  await page.evaluate(() => window.showSwitch('leaves', { amount: 'heavy' })); // wins over the Light that the visitor chose before
+  await expect.poll(() => page.evaluate(() => window.last.amount)).toBe('heavy');
+  expect(await least(page, 1800)).toBeGreaterThan(100);
+  await page.evaluate(() => window.showSwitch('snow', { amount: 'heavy' }));
+  expect(await least(page, 1800)).toBeGreaterThan(100);
+  await expect(page.getByRole('button', { name: 'Snow' })).toBeVisible();
+  await expect(page.locator('[data-first]')).toHaveCount(1);
+});

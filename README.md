@@ -19,7 +19,7 @@ import { leaves } from 'seasonal-atmosphere/leaves';
 start(leaves());
 ```
 
-Run it once, in the browser. This is for sites with a build tool such as Vite, webpack or Next.js. For others, see [without a build tool](#without-a-build-tool). Your site includes only the scenes you import, and with one scene that adds 14 to 16 KB of compressed JavaScript.
+Run it once, in the browser. This is for sites with a build tool such as Vite, webpack or Next.js. For others, see [without a build tool](#without-a-build-tool). Your site includes only the scenes you import, and with one scene that adds 15 to 17 KB of compressed JavaScript.
 
 **On light pages, snow, rain and fireflies also tint your background.** Turn that off with [`background: false`](#background).
 
@@ -74,7 +74,7 @@ Load it as a module, in any page. Always name the version:
 </script>
 ```
 
-To host it yourself, copy the package's `dist` folder to your site and import from there. Keep the whole folder together. The browser then loads about 12 small files, 27 KB compressed, since nothing bundles them.
+To host it yourself, copy the package's `dist` folder to your site and import from there. Keep the whole folder together. The browser then loads about 13 small files, 29 KB compressed, since nothing bundles them.
 
 ## Scenes
 
@@ -108,7 +108,7 @@ These look best on dark pages. On light ones they tint the background, so that t
 
 - Your CSS is not changed. The tint is a layer over the page, so the browser's inspector still shows your own colours.
 - It goes when the scene stops, or when a visitor turns it off.
-- Dark sections and photos keep their colours. If your site has a light and a dark theme, only the light one is tinted.
+- Dark sections and photos keep their colours. A strong colour, such as a bright red, can turn a little darker. If your site has a light and a dark theme, only the light one is tinted.
 - Dark text stays readable, and the tint keeps away from text that is already faint.
 
 To let visitors choose, pass several scenes. The first one shows:
@@ -207,13 +207,85 @@ In React, `in` also takes a ref: `<Atmosphere scene={snow()} in={hero} />`. A re
 | Option | Default | What it does |
 | --- | --- | --- |
 | `amount` | `'medium'` | `'light'`, `'medium'` or `'heavy'` |
-| `controls` | `true` | A small visitor button for amount, a gust, and off, and for the scene if you pass several. If you turn it off, give visitors another way to stop the scene |
-| `remember` | `true` | Keeps the visitor's choice in their own browser. Ignored when `controls` is off |
+| `controls` | `true` | A small visitor button for amount, a gust, and off, and for the scene if you pass several. `'left'` puts it on the left. If you turn it off, give visitors [a switch of your own](#a-switch-of-your-own) |
+| `remember` | `true` | Keeps the visitor's choice in their own browser. With `controls: false` it is off, unless you set it |
 | `in` | The whole page | Keeps the scene inside [one section](#in-one-section): a CSS selector or an element |
 | `from`, `to` | All year | First and last day to show anything, as month and day: `from: '12-01', to: '02-29'` |
-| `byVisitor` | `false` | For [a switch of your own](#a-switch-of-your-own): the visitor asked for it just now, so it shows even if their device asks for less motion |
+| `on` | `true` | `false` starts it switched off, until you call `turnOn` or a visitor turns it on |
+| `onChange` | None | A function that hears when something else shows than you asked for, or when that changes: `({ state, amount }) => …` |
 
 **Dates** repeat every year and use the visitor's own calendar. Both days count, and a range can run over the new year. With only one of them, the range runs from 1 January or to 31 December. They are checked when the scene starts, so a page left open does not change season at midnight. For the end of February write `02-29`, or nothing shows on that day in a leap year. A date in the wrong format shows nothing and leaves a warning in the console.
+
+## Control it from your own code
+
+`start` returns a handle:
+
+| | |
+| --- | --- |
+| `turnOn()`, `turnOff()` | For a switch of your own. After `turnOff` it can come back |
+| `change({ scene, amount })` | Another scene, another amount, or both. One blends into the other. It goes before what the visitor chose earlier, until the scene starts anew |
+| `state`, `amount` | What it does at the moment |
+| `stop()` | Removes it for good |
+
+`state` is one of these:
+
+- `'on'`: it shows, or is about to.
+- `'off'`: a visitor or your site turned it off, or the device asks for less motion.
+- `'waiting'`: the element that `in` names is not on the page.
+- `'out-of-season'`: today is outside its dates.
+- `'stopped'`: it was stopped, or could not start.
+
+### A switch of your own
+
+On a device that asks for less motion, only `turnOn` shows the scene. So call it when a visitor asks for it, not when the page loads:
+
+```js
+import { start } from 'seasonal-atmosphere';
+import { snow } from 'seasonal-atmosphere/snow';
+
+const button = document.querySelector('#snow-switch');
+const weather = start(snow(), { from: '12-01', to: '02-29', controls: false, remember: true, onChange: update });
+
+function update() {
+  button.hidden = weather.state === 'out-of-season';
+  button.setAttribute('aria-pressed', weather.state === 'on');
+}
+update();
+
+button.addEventListener('click', () => {
+  if (weather.state === 'on') weather.turnOff();
+  else weather.turnOn();
+});
+```
+
+`remember: true` keeps the choice for the next visit. Leave it out to start afresh on every page. There is one remembered choice for all scenes on your site, and the visitor button uses the same one.
+
+In React, use the `on` prop. A change from `false` to `true` counts as the visitor asking for it, so connect it to a switch, not to something like an open menu. `scene` and `amount` can change at any time too:
+
+```jsx
+'use client';
+import { useState } from 'react';
+import { Atmosphere } from 'seasonal-atmosphere/react';
+import { snow } from 'seasonal-atmosphere/snow';
+
+export function SnowSwitch() {
+  const [state, setState] = useState('on');
+  return (
+    <>
+      <Atmosphere scene={snow()} controls={false} remember on={state !== 'off'} onChange={(now) => setState(now.state)} />
+      {state !== 'out-of-season' && (
+        <button aria-pressed={state === 'on'} onClick={() => setState(state === 'off' ? 'on' : 'off')}>Snow</button>
+      )}
+    </>
+  );
+}
+```
+
+## When nothing shows
+
+Look in the browser's console. A mistake, such as a misspelled option, always leaves a warning. On your own computer you also see a note when a scene is out of season, waits for its element, or is off because the device asks for less motion. Your visitors do not see those notes.
+
+To see a scene out of season while you build, leave out its dates.
 
 ## What it does to your page
 
@@ -222,7 +294,7 @@ In React, `in` also takes a ref: `<Atmosphere scene={snow()} in={hero} />`. A re
 - It reads the position and colours of your content so that it can fade out near words, buttons and form fields. Nothing is sent anywhere.
 - There is one atmosphere for the whole page, and one for each [section](#in-one-section). Calling `start` again replaces the one in the same place, unless the new one is outside its dates. For several scenes at once, use [`together`](#two-or-more-at-once), and for one after another, [`byHour`](#through-the-day).
 - Moving the pointer stirs the air, and a click or tap on an empty spot sends a puff.
-- On touch screens it moves with the page while you scroll, so it does not trail behind your finger. The tint does too, so a light header that stays at the top can show pale patches where something dark passes under it. Give that header a `z-index` of 41 or more to keep it above the scene. With a mouse, nearer pieces move more than far ones.
+- On touch screens it moves with the page while you scroll, so it does not trail behind your finger. The tint does too, so a light header that stays at the top can show pale patches where something dark passes under it. Give that header a `z-index` above 45 to keep it above the scene. With a mouse, nearer pieces move more than far ones.
 - It pauses while the tab is hidden, and draws fewer particles on slow devices.
 - After `stop`, only a visitor's saved choice stays, under `seasonal-atmosphere` in local storage.
 - On a server, `start` does nothing.
@@ -231,37 +303,15 @@ In React, `in` also takes a ref: `<Atmosphere scene={snow()} in={hero} />`. A re
 
 - Visitors whose device asks for reduced motion see nothing unless they turn it on.
 - The visitor button works with a keyboard, and `Escape` closes its panel.
-- The button sits in the bottom right corner. If your footer has text or links there, leave about 70 px of space below them.
+- The button sits in the bottom right corner. If your footer has text or links there, leave about 70 px of space below them, or [move the button](#matching-your-site).
 - The moving pieces are hidden from screen readers. It has not been tested with one yet.
-- If you set `controls: false`, give visitors your own way to stop it, as below.
-
-### A switch of your own
-
-Start with `controls: false`, and say `byVisitor: true` only when the visitor turns it on. On a device that asks for less motion, nothing shows without it:
-
-```js
-import { start } from 'seasonal-atmosphere';
-import { snow } from 'seasonal-atmosphere/snow';
-
-const button = document.querySelector('#snow-switch');
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let on = !calm;
-let weather = start(snow(), { controls: false });
-button.setAttribute('aria-pressed', on);
-
-button.addEventListener('click', () => {
-  on = !on;
-  if (on) weather = start(snow(), { controls: false, byVisitor: true });
-  else weather.stop();
-  button.setAttribute('aria-pressed', on);
-});
-```
-
-This lasts for one page view. To keep the choice, save it yourself.
+- If you set `controls: false`, give visitors [a switch of your own](#a-switch-of-your-own).
 
 ## Matching your site
 
 To match the button to your site, set any of these CSS variables: `--atmosphere-text`, `--atmosphere-surface`, `--atmosphere-border`, `--atmosphere-accent`, `--atmosphere-on-accent`, `--atmosphere-focus`.
+
+To move it to the left, use `controls: 'left'`. To move it up, for example above a chat button, set `--atmosphere-bottom: 90px`.
 
 ## What it does not do
 

@@ -118,3 +118,19 @@ export const setMonth = (page: Page, month: number) => page.evaluate((m) => {
   const Real = Date;
   window.Date = class extends Real { constructor() { super(2027, m - 1, 1, 12); } } as DateConstructor;
 }, month);
+/** The least that is drawn in any frame during this time. */
+export const least = (page: Page, ms: number) => page.evaluate(async (ms) => {
+  const end = performance.now() + ms;
+  let least = Infinity;
+  while (performance.now() < end) {
+    await new Promise(requestAnimationFrame);
+    const c = document.querySelector('[data-seasonal-atmosphere]')?.shadowRoot!.querySelector<HTMLCanvasElement>('canvas.air:not(.sky)');
+    if (!c || c.hidden || !c.width) return 0;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 16) if (d[i] > 8) n++;
+    least = Math.min(least, n);
+    await new Promise((r) => setTimeout(r, 60));
+  }
+  return least;
+}, ms);

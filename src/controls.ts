@@ -10,8 +10,10 @@ export interface Wanted {
 // The site can recolour the control with --atmosphere-text, -surface, -border, -accent, -on-accent and -focus.
 export const CONTROL_CSS = `
 .box{--t:var(--atmosphere-text,#17222a);--s:var(--atmosphere-surface,#fff);--b:var(--atmosphere-border,#71808c);--a:var(--atmosphere-accent,#1c4a63);--f:var(--atmosphere-focus,#0a6c86);
-position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:45;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:8px;
+position:fixed;right:max(16px,env(safe-area-inset-right));bottom:var(--atmosphere-bottom,max(16px,env(safe-area-inset-bottom)));z-index:45;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:8px;
 color:var(--t);font-size:16px;font-weight:400;font-style:normal;line-height:1.4;letter-spacing:normal;text-transform:none;text-align:left;cursor:auto}
+
+.box.left{right:auto;left:max(16px,env(safe-area-inset-left));align-items:flex-start}
 .box *{box-sizing:border-box}
 button{font:inherit;color:inherit;margin:0;min-height:44px;padding:8px 14px;background:var(--s);border:1px solid var(--b);border-radius:6px;cursor:pointer}
 .open{display:flex;align-items:center;gap:8px}
@@ -57,6 +59,7 @@ export function addControls(
   scenes: readonly Scene[],
   set: (change: Partial<Wanted>) => void,
   gust: () => void,
+  left = false,
 ) {
   const life = new AbortController(), { signal } = life;
   const choices: { input: HTMLInputElement; chosen: (w: Wanted) => boolean; amount: boolean }[] = [];
@@ -88,7 +91,7 @@ export function addControls(
   };
   toggle(false);
   open.onclick = () => toggle(panel.hidden);
-  const box = el('div', { className: 'box' }, [open, panel]); // shown the other way round, so that Tab goes from the button into the panel above it
+  const box = el('div', { className: left ? 'box left' : 'box' }, [open, panel]); // shown the other way round, so that Tab goes from the button into the panel above it
   const escape = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || panel.hidden) return;
     if (e.currentTarget === box) e.stopPropagation(); // meant for us alone
@@ -115,6 +118,7 @@ export function addControls(
       }
       blow.disabled = !want.scene;
       word.textContent = name;
+      open.setAttribute('aria-label', name.startsWith('Effects') ? name : `Page effects: ${name}`); // "Snow" alone does not say what the button is for
     },
   };
 }

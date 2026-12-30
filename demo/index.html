@@ -399,8 +399,9 @@ start(petals(), { in: '#spring' });</pre></div>
           <tr><th scope="row"><code>amount</code></th><td data-name="Default"><code>'medium'</code></td><td><code>'light'</code>, <code>'medium'</code> or <code>'heavy'</code></td></tr>
           <tr><th scope="row"><code>in</code></th><td data-name="Default">Whole page</td><td>Keeps the scene inside one element: <code>'#hero'</code>, or the element itself.</td></tr>
           <tr><th scope="row"><code>from</code>, <code>to</code></th><td data-name="Default">All year</td><td>First and last day to show it, as month and day. It repeats every year and can run over the new year.</td></tr>
-          <tr><th scope="row"><code>controls</code></th><td data-name="Default"><code>true</code></td><td>The visitor button. If you turn it off, give visitors another way to stop the scene.</td></tr>
-          <tr><th scope="row"><code>byVisitor</code></th><td data-name="Default"><code>false</code></td><td>For a switch of your own. The visitor asked for it just now, so it shows even if their device asks for less motion.</td></tr>
+          <tr><th scope="row"><code>controls</code></th><td data-name="Default"><code>true</code></td><td>The visitor button. <code>'left'</code> puts it on the left. If you turn it off, give visitors a switch of your own.</td></tr>
+          <tr><th scope="row"><code>on</code></th><td data-name="Default"><code>true</code></td><td><code>false</code> starts it switched off. For a switch of your own, call <code>turnOn()</code> and <code>turnOff()</code>.</td></tr>
+          <tr><th scope="row"><code>onChange</code></th><td data-name="Default">None</td><td>Tells your site what really shows, for example after a visitor turned it off.</td></tr>
           <tr><th scope="row"><code>remember</code></th><td data-name="Default"><code>true</code></td><td>Keeps the visitor’s choice in their own browser.</td></tr>
         </tbody>
       </table>
@@ -435,7 +436,7 @@ function stopWeather() {
   <section class="wrap" id="know">
     <h2>What to know first</h2>
     <ul>
-      <li>It adds 14 to 16 KB to your site, compressed, with one scene.</li>
+      <li>It adds 15 to 17 KB to your site, compressed, with one scene.</li>
       <li>It is tested in the Chromium, Firefox and WebKit engines, with React 18 and 19, and in Next.js 16. All six scenes were also checked by hand in Chrome on an Android phone. It has not been tested on an iPhone, in Safari or Edge themselves, or with a screen reader yet.</li>
     </ul>
   </section>

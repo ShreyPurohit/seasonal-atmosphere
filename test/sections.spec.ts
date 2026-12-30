@@ -37,7 +37,7 @@ const places = (page: Page) => page.evaluate(() => [...document.querySelectorAll
   return { on: on.id, off: Math.round(off(on)), resting: place.hidden, drawing: !place.hidden && !air.hidden };
 }));
 const drawing = (page: Page, ...ids: string[]) => expect.poll(async () => (await places(page)).filter((p) => p.drawing).map((p) => p.on).sort(), { timeout: 15_000 }).toEqual([...ids].sort());
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const button = (page: Page, name: string) => page.getByRole('button', { name: name.startsWith('Effects') ? name : `Page effects: ${name}`, exact: true });
 
 test('a scene stays inside its element, and leaves nothing behind', async ({ page }) => {
   await sections(page);
