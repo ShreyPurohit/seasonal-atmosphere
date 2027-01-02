@@ -21,7 +21,7 @@ import { leaves } from 'seasonal-atmosphere/leaves';
 start(leaves());
 ```
 
-Run it once, in the browser. This is for sites with a build tool such as Vite, webpack or Next.js. For others, see [without a build tool](#without-a-build-tool). Your site includes only the scenes you import, and with one scene that adds 15 to 17 KB of compressed JavaScript.
+Run it once, in the browser. This is for sites with a build tool such as Vite, webpack or Next.js. For others, see [without a build tool](#without-a-build-tool). Your site includes only the scenes you import, and with one scene that adds 17 to 19 KB of compressed JavaScript.
 
 **On light pages, snow, rain and fireflies also tint your background.** Turn that off with [`background: false`](#background).
 
@@ -139,7 +139,7 @@ Load it as a module, in any page. Always name the version:
 </script>
 ```
 
-To host it yourself, copy the package's `dist` folder to your site and import from there. Keep the whole folder together. The browser then loads about 13 small files, 29 KB compressed, since nothing bundles them.
+To host it yourself, copy the package's `dist` folder to your site and import from there. Keep the whole folder together. The browser then loads about 14 small files, 33 KB compressed, since nothing bundles them.
 
 ## Scenes
 
@@ -173,7 +173,7 @@ These look best on dark pages. On light ones they tint the background, so that t
 
 - Your CSS is not changed. The tint is a layer over the page, so the browser's inspector still shows your own colours.
 - It goes when the scene stops, or when a visitor turns it off.
-- Dark sections and photos keep their colours. A strong colour, such as a bright red, can turn a little darker. If your site has a light and a dark theme, only the light one is tinted.
+- Dark sections and photos keep their colours, also dark gradients. The brightness of a picture in CSS cannot be read, so a large one gets no tint. If you show one with `no-repeat` at its own size, or as a small pattern, give it a `background-color` that matches it. Do the same when the background is drawn with `::before` or `::after`, which are not read. A strong colour, such as a bright red, can turn a little darker. If your site has a light and a dark theme, only the light one is tinted.
 - Dark text stays readable, and the tint keeps away from text that is already faint.
 
 To let visitors choose, pass several scenes. The first one shows:

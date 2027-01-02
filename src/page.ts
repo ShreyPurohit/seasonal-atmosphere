@@ -1,3 +1,4 @@
+import { paintImages, type Box } from './backdrop.js';
 import { clamp } from './math.js';
 
 /** Marks our own element, so that the page reader and the pointer ignore it. */
@@ -103,6 +104,11 @@ export function readPage(reach: number, end: number, scrolls: boolean): PageMap 
   const pictures: [number, number, number, number][] = [], range = document.createRange();
   const far = (r: DOMRect) => r.bottom + dy < -40 || r.top + dy > H + 40;
 
+  /** The whole page. A background on the root or the body is laid out over it. */
+  const sheet = (): Box => {
+    const r = document.documentElement.getBoundingClientRect();
+    return [r.left, r.top + dy, r.width, r.height];
+  };
   const above: (() => void)[] = []; // what stays on the screen lies over the rest, wherever it is written, so it is read last
   const visit = (n: Node, large: boolean, faint: boolean, dark: boolean, now = false) => {
     if (n.nodeType === 3) {
@@ -138,7 +144,10 @@ export function readPage(reach: number, end: number, scrolls: boolean): PageMap 
       if (seen) tone.fillRect(...box);
       dark = isDark(s.backgroundColor);
     }
-    if (s.backgroundImage !== 'none') dark = false; // it could be anything
+    if (s.backgroundImage !== 'none') {
+      dark = false; // it could be anything
+      if (seen) paintImages(tone, s, box, body ? sheet() : all ? undefined : box, s.backgroundColor !== CLEAR);
+    }
     // A button's words are checked for contrast below, and a tick box has none. What stands in a field cannot be read, so play safe.
     if (e.matches('button,[type=checkbox],[type=radio]')) calm(r, 0.01, 12);
     else if (e.matches('input,select,textarea')) calm(r, 0, 12);
@@ -164,12 +173,13 @@ export function readPage(reach: number, end: number, scrolls: boolean): PageMap 
     stays = before;
   };
 
-  const root = getComputedStyle(document.documentElement).backgroundColor;
+  const rootStyle = getComputedStyle(document.documentElement), root = rootStyle.backgroundColor;
   if (root !== CLEAR) {
     tone.fillStyle = root;
     tone.fillRect(0, 0, W, H);
   }
-  visit(document.body, false, false, isDark(root));
+  paintImages(tone, rootStyle, [0, 0, W, H], sheet(), root !== CLEAR);
+  visit(document.body, false, false, rootStyle.backgroundImage === 'none' && isDark(root));
   for (const read of above) read(); // may grow while it runs
 
   const grid = (g: CanvasRenderingContext2D, value: (d: Uint8ClampedArray, i: number) => number) => {
