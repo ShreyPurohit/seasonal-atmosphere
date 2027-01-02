@@ -323,7 +323,7 @@ button.addEventListener('click', () => {
 });
 ```
 
-`remember: true` keeps the choice for the next visit. Leave it out to start afresh on every page. There is one remembered choice for all scenes on your site, and the visitor button uses the same one.
+`remember: true` keeps the choice for the next visit. Leave it out to start afresh on every page. There is one remembered choice for all scenes on your site, and the visitor button uses the same one. Other open tabs of your site follow it too.
 
 In React, use the `on` prop. A change from `false` to `true` counts as the visitor asking for it, so connect it to a switch, not to something like an open menu. `scene` and `amount` can change at any time too:
 
@@ -370,7 +370,7 @@ To see a scene out of season while you build, leave out its dates.
 
 ## Accessibility
 
-- Visitors whose device asks for reduced motion see nothing unless they turn it on.
+- Visitors whose device asks for reduced motion see nothing unless they turn it on. If that setting changes while the page is open, the scene follows it. A scene or an amount that they chose before does not count as turning it on.
 - The visitor button works with a keyboard, and `Escape` closes its panel.
 - The button sits in the bottom right corner. If your footer has text or links there, leave about 70 px of space below them, or [move the button](#matching-your-site).
 - The moving pieces are hidden from screen readers. It has not been tested with one yet.

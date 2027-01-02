@@ -202,3 +202,173 @@ test('on a slow device it draws 30 times a second, which leaves time for the pag
   await page.evaluate(() => window.weather.stop());
   await nothingLeft(page);
 });
+
+const kept = (page: Parameters<typeof ink>[0]) => page.evaluate(() => JSON.parse(localStorage.getItem('seasonal-atmosphere') ?? 'null'));
+const pick = async (page: Parameters<typeof ink>[0], open: string, choice: string) => {
+  await page.getByRole('button', { name: open }).click();
+  await page.getByRole('radio', { name: choice, exact: true }).check({ force: true });
+};
+const less = (page: Parameters<typeof ink>[0], yes = true) => page.emulateMedia({ reducedMotion: yes ? 'reduce' : 'no-preference' });
+
+test('choosing an amount is kept, but does not go before reduced motion, now or on the next page', async ({ page }) => {
+  await begin(page);
+  await showing(page);
+  await pick(page, 'Leaves', 'Light');
+  expect(await kept(page)).toEqual({ amount: 0 });
+  await less(page);
+  await off(page);
+  expect(await state(page)).toBe('off');
+  await less(page, false); // as it was before, and as light
+  await showing(page);
+  expect(await page.evaluate(() => window.weather.amount)).toBe('light');
+
+  await less(page);
+  await load(page);
+  await begin(page);
+  await page.waitForTimeout(400);
+  expect((await ink(page)).all).toBe(-1);
+  expect(await page.evaluate(() => [window.weather.state, window.weather.amount])).toEqual(['off', 'light']);
+});
+
+test('asking for it goes before reduced motion, also on the next page and after a new amount', async ({ page }) => {
+  await less(page);
+  await begin(page);
+  await pick(page, 'Effects off', 'Leaves');
+  await showing(page);
+  await page.getByRole('radio', { name: 'Heavy' }).check({ force: true });
+  expect(await kept(page)).toEqual({ scene: 'leaves', amount: 2, asked: true });
+  await load(page);
+  await begin(page);
+  await showing(page);
+  expect(await page.evaluate(() => window.weather.amount)).toBe('heavy');
+});
+
+test('turned off stays off, whatever the device asks for', async ({ page }) => {
+  await begin(page);
+  await showing(page);
+  await pick(page, 'Leaves', 'Light');
+  await page.getByRole('radio', { name: 'Off' }).check({ force: true });
+  await off(page);
+  await less(page);
+  await less(page, false);
+  await page.waitForTimeout(400);
+  expect(await state(page)).toBe('off');
+  await page.evaluate(() => window.weather.stop());
+  await begin(page);
+  expect(await state(page)).toBe('off');
+  await load(page);
+  await begin(page);
+  expect(await state(page)).toBe('off');
+});
+
+test('a scene that an older version kept still shows, but gives way to reduced motion until it is asked for again', async ({ page }) => {
+  const go = () => page.evaluate(() => { window.weather = window.start([window.snow(), window.leaves()]); });
+  await page.evaluate(() => localStorage.setItem('seasonal-atmosphere', '{"scene":"leaves","amount":0}'));
+  await go();
+  await expect(page.getByRole('button', { name: 'Leaves' })).toBeVisible();
+  await less(page);
+  await expect.poll(() => state(page)).toBe('off');
+  await less(page, false);
+  await expect(page.getByRole('button', { name: 'Leaves' })).toBeVisible(); // not the first one
+  await less(page);
+  await load(page);
+  await go();
+  expect(await state(page)).toBe('off');
+  await page.evaluate(() => window.weather.turnOn());
+  await expect(page.getByRole('button', { name: 'Leaves' })).toBeVisible();
+  await load(page);
+  await go();
+  expect(await state(page)).toBe('on');
+});
+
+test('the same holds for one button over several sections', async ({ page }) => {
+  const go = () => page.evaluate(() => {
+    document.body.insertAdjacentHTML('afterbegin', '<section id="a" style="height:200px"></section><section id="b" style="height:200px"></section>');
+    (window as any).all = [window.start(window.leaves(), { in: '#a' }), window.start(window.petals(), { in: '#b' })];
+  });
+  const states = () => page.evaluate(() => (window as any).all.map((w: { state: string }) => w.state).join());
+  await go();
+  await pick(page, 'Effects on', 'Light');
+  expect(await kept(page)).toEqual({ amount: 0 });
+  await less(page);
+  await expect.poll(states).toBe('off,off');
+  await load(page);
+  await go();
+  expect(await states()).toBe('off,off');
+  await pick(page, 'Effects off', 'On');
+  await load(page);
+  await go();
+  expect(await states()).toBe('on,on');
+});
+
+test('choosing another scene, or off and on again, does not go before reduced motion', async ({ page }) => {
+  const go = () => page.evaluate(() => { window.weather = window.start([window.leaves(), window.petals()]); });
+  await go();
+  await pick(page, 'Leaves', 'Petals');
+  await less(page);
+  await expect.poll(() => state(page)).toBe('off');
+  await load(page);
+  await go();
+  expect(await state(page)).toBe('off');
+  await less(page, false);
+  await expect(page.getByRole('button', { name: 'Petals' })).toBeVisible(); // the choice itself is not lost
+  await page.evaluate(() => { window.weather.turnOff(); window.weather.turnOn(); });
+  await less(page);
+  await expect.poll(() => state(page)).toBe('off');
+
+  await page.evaluate(() => window.weather.turnOn()); // now it was asked for, and that holds for the next scene too
+  await less(page, false);
+  await pick(page, 'Petals', 'Leaves');
+  await less(page);
+  await page.waitForTimeout(400);
+  expect(await state(page)).toBe('on');
+});
+
+test('a switch that starts off follows reduced motion once it is turned on', async ({ page }) => {
+  await begin(page, { controls: false, on: false, remember: true });
+  await page.evaluate(() => window.weather.turnOn());
+  await less(page);
+  await expect.poll(() => state(page)).toBe('off');
+  await less(page, false);
+  await expect.poll(() => state(page)).toBe('on');
+  await load(page);
+  await begin(page, { controls: false, on: false, remember: true });
+  expect(await state(page)).toBe('on');
+  await less(page);
+  await expect.poll(() => state(page)).toBe('off');
+});
+
+test('other open tabs follow what the visitor chooses', async ({ page, context }) => {
+  const other = await context.newPage(), apart = await context.newPage();
+  for (const p of [other, apart]) await load(p);
+  const go = (p: typeof page, options = {}) => p.evaluate((o) => { window.weather = window.start([window.leaves(), window.petals()], o); }, options);
+  await go(page);
+  await go(other);
+  await go(apart, { remember: false });
+  await pick(page, 'Leaves', 'Petals');
+  await expect(other.getByRole('button', { name: 'Petals' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Heavy' }).check({ force: true });
+  await expect.poll(() => other.evaluate(() => window.weather.amount)).toBe('heavy');
+  await page.getByRole('radio', { name: 'Off' }).check({ force: true });
+  await expect.poll(() => state(other)).toBe('off');
+  expect(await state(apart)).toBe('on'); // this one keeps nothing, and follows nothing
+  await page.evaluate(() => window.weather.turnOn());
+  await expect(other.getByRole('button', { name: 'Petals' })).toBeVisible();
+  await page.evaluate(() => window.weather.stop({ fade: false }));
+  await nothingLeft(page);
+});
+
+test('a page that the Back button brings back as it was follows a later choice', async ({ page }) => {
+  await begin(page);
+  await showing(page);
+  const back = (kept: string) => page.evaluate((v) => {
+    localStorage.setItem('seasonal-atmosphere', v); // as the next page would
+    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  }, kept);
+  await back('{"scene":null,"amount":1}');
+  expect(await state(page)).toBe('off');
+  await off(page);
+  await back('{"scene":true,"amount":0}');
+  expect(await page.evaluate(() => [window.weather.state, window.weather.amount])).toEqual(['on', 'light']);
+  await showing(page);
+});

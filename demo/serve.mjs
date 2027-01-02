@@ -12,6 +12,7 @@ http.createServer(async (req, res) => {
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/') path = '/demo/index.html';
+    if (path === '/faq.html') path = '/demo/faq.html';
     const file = normalize(join(root, path));
     if (!file.startsWith(root + (root.endsWith(sep) ? '' : sep))) throw new Error('outside root');
     const body = await readFile(file);

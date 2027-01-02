@@ -6,7 +6,7 @@ import { CELL, HOST, readPage, type PageMap } from './page.js';
 import { once, partsOf, type Day, type Particle, type Scene, type SceneDefinition, type View } from './scene.js';
 import type { Sky } from './sky.js';
 import { hint, note, onlyKnown, warn } from './tell.js';
-import { join, leave, load, refresh, save, type Member } from './visitor.js';
+import { join, KEY, leave, load, refresh, save, type Member } from './visitor.js';
 
 export type Amount = 'light' | 'medium' | 'heavy';
 /**
@@ -347,10 +347,10 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
   // Without the visitor button a choice is only kept if the site says so: it needs a switch of its own to change it.
   const memory = remember ?? controls !== false;
   const kept = memory ? load(scenes) : {};
-  let chosen = !on || kept.scene !== undefined, begun = false;
-  // Reduced motion means off, unless the visitor turns it on themselves.
+  // Reduced motion means off, unless the visitor turns it on while their device asks for that. Choosing a scene or an amount at another time is not enough.
+  let insists = !!kept.asked, refused = kept.scene === null || (!on && !kept.scene), begun = false;
   const want: Wanted = {
-    scene: kept.scene !== undefined ? kept.scene : calm.matches || !on ? null : (scenes[0]?.id ?? null),
+    scene: kept.scene === null || (calm.matches && !insists) ? null : kept.scene ?? (on ? scenes[0]?.id ?? null : null),
     amount: kept.amount ?? amountOf(amount),
   };
   let now: Wanted = { scene: null, amount: 1 }, from = scenes; // what shows, and the list that it is from
@@ -359,7 +359,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
   const art = new Map<SceneDefinition, unknown>();
   let painting = false, melting = false, preparing = false, blending = false, turns = 0, meltTime = MELT, clock: ReturnType<typeof setTimeout> | undefined;
   let byClock = scenes.some((s) => 'hours' in s);
-  let member: Member | undefined, usual = want.scene ?? scenes[0]?.id ?? '';
+  let member: Member | undefined, usual = want.scene ?? kept.scene ?? scenes[0]?.id ?? '';
 
   let W = 0, H = 0, scale = 1, page: PageMap;
   let time = 40, shown = 0, last = 0, scroll = 0, tick = 0, gust = 0;
@@ -888,7 +888,10 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
   function set(change: Partial<Wanted>, byVisitor = true) {
     Object.assign(want, change);
     usual = want.scene ?? usual;
-    if (byVisitor) chosen = true;
+    if (byVisitor && change.scene !== undefined) {
+      refused = change.scene === null;
+      insists = !refused && (insists || calm.matches);
+    }
     label();
     if (!frame && begun) resume();
   }
@@ -896,11 +899,22 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
   function turn(on: boolean) {
     if (signal.aborted || stopping) return;
     if (on === (want.scene !== null)) {
-      chosen = true;
+      refused = !on;
+      insists = on && (insists || calm.matches);
       return;
     }
     set({ scene: on ? usual : null });
-    if (memory) save({ scene: on ? (scenes.length > 1 ? usual : true) : null, amount: want.amount });
+    if (memory) save({ scene: on ? (scenes.length > 1 ? usual : true) : null, amount: want.amount, asked: insists });
+  }
+  /** Takes over what the visitor chose in another tab, or on a page that they came back from. */
+  function follow() {
+    const { scene, amount = want.amount, asked = false } = load(scenes, usual);
+    if (scene !== undefined) {
+      refused = scene === null;
+      insists = asked;
+    }
+    const next = scene === undefined ? want.scene : calm.matches && !insists ? null : scene;
+    if (next !== want.scene || amount !== want.amount) set({ scene: next, amount }, false);
   }
 
   function puff(x: number, y: number) {
@@ -939,7 +953,7 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
     (local ? origin : glued ? sheet : root).append(canvas);
     const showing = () => scenes.find((s) => s.id === want.scene);
     if (controls) join(member = {
-      root, memory, want, set,
+      root, memory, want, set, asked: () => insists,
       left: controls === 'left',
       get scenes() { return scenes; },
       gust: () => (gust = 1),
@@ -982,8 +996,12 @@ function run(scenes: Scene[], { amount = 'medium', controls = true, remember, in
     void document.fonts?.ready.then(read);
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', read, { signal });
     calm.addEventListener('change', () => {
-      if (!chosen) set({ scene: calm.matches ? null : (scenes[0]?.id ?? null) }, false);
+      if (!insists && !refused) set({ scene: calm.matches ? null : usual || null }, false);
     }, { signal });
+    if (memory) {
+      addEventListener('storage', (e) => { if (e.key === KEY) follow(); }, { signal });
+      addEventListener('pageshow', (e) => { if (e.persisted) follow(); }, { signal }); // the Back button may bring a page back as it was left
+    }
 
     const themed = new MutationObserver(() => { // a light or dark theme switch, which may itself be animated
       read();

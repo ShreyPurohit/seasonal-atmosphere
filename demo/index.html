@@ -91,7 +91,7 @@
   .menu { display: none; min-height: 48px; margin-right: -12px; padding: 0 12px; font: inherit; font-size: 16px; color: inherit; background: none; border: 0; cursor: pointer }
   .menu::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 2px 3px 9px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg) }
   .menu[aria-expanded=true]::after { margin-bottom: -2px; transform: rotate(225deg) }
-  @media (max-width: 1020px) {
+  @media (max-width: 1060px) {
     .menu { display: block }
     .top ul { display: none; position: absolute; top: 100%; left: 0; right: 0; margin: 0; padding: 6px clamp(10px, calc(5vw - 10px), 46px) 14px; max-height: calc(100vh - 49px); overflow-y: auto; background: var(--paper); border-bottom: 1px solid var(--line); box-shadow: 0 14px 24px #0003 }
     .menu[aria-expanded=true] + ul { display: grid }
@@ -228,6 +228,7 @@
         <li><a href="#options">Options</a></li>
         <li><a href="#stop-it">Stop it</a></li>
         <li><a href="#know">Know first</a></li>
+        <li><a href="faq.html">FAQ</a></li>
         <li><a href="https://github.com/ShreyPurohit/seasonal-atmosphere">GitHub</a></li>
       </ul>
     </nav>
@@ -446,6 +447,7 @@ function stopWeather() {
   <div class="wrap">
     <p class="by">Made by Shrey Purohit</p>
     <ul>
+      <li><a href="faq.html">Questions and answers</a></li>
       <li><a href="https://shreypurohit.vercel.app/">About me and my other projects</a></li>
       <li><a href="https://github.com/ShreyPurohit">My GitHub</a></li>
     </ul>

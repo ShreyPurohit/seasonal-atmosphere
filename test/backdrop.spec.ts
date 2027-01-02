@@ -95,6 +95,8 @@ async function mark(page: Page, css: { html?: string; body?: string; section?: s
     window.weather = window.start(window.fireflies(), { amount: 'light' });
   }, css);
   await page.waitForTimeout(3000); // fully arrived
+  // Only the tint counts here. A firefly that happens to pass would colour the mark too.
+  await page.evaluate(() => { document.querySelector('[data-seasonal-atmosphere]')!.shadowRoot!.querySelector<HTMLElement>('canvas.air')!.style.visibility = 'hidden'; });
   const [light] = await seen(page, [[601, 301]]);
   await page.evaluate(() => window.weather.stop({ fade: false }));
   return light;

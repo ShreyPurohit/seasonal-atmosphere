@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questions and answers: Seasonal Atmosphere</title>
+<meta name="description" content="Does it cover my text? Does it pause in a hidden tab? Does Off stay off? Short answers about Seasonal Atmosphere, with examples you can try.">
+<link rel="canonical" href="https://shreypurohit.github.io/seasonal-atmosphere/faq.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://shreypurohit.github.io/seasonal-atmosphere/faq.html">
+<meta property="og:title" content="Questions people ask about Seasonal Atmosphere">
+<meta property="og:description" content="Short answers about text, forms, hidden tabs, reduced motion and speed, with examples you can try.">
+<meta property="og:image" content="https://shreypurohit.github.io/seasonal-atmosphere/scenes.jpg">
+<meta property="og:image:alt" content="Six pages, one each with petals, leaves, dandelion seeds, snow, rain and fireflies">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4' fill='%231c4a63'/%3E%3Cpath d='M3 8h9a2.4 2.4 0 1 0-2.3-3.2M3 12h11a2.2 2.2 0 1 1-2.1 3M3 16h5' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #fbfcfd; --ink: #14252d; --soft: #465862; --line: #c3cdd2; --accent: #1c4a63; --on-accent: #fff; --track: #e6ebee; --fall: #3d74a3;
+    --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --code: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
+    --atmosphere-text: var(--ink); --atmosphere-surface: var(--paper); --atmosphere-border: var(--soft);
+    --atmosphere-accent: var(--accent); --atmosphere-on-accent: var(--on-accent); --atmosphere-focus: var(--accent);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #10252f; --ink: #eef4f6; --soft: #b4c4cb; --line: #3d5561; --accent: #a9d3ea; --on-accent: #10252f; --track: #1c3642; --fall: #a5d0f0 }
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 system-ui, sans-serif }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 56px) }
+  h1, h2 { font-family: var(--display); font-weight: 500; line-height: 1.15; text-wrap: balance; margin: 0 }
+  h1 { font-size: clamp(1.85rem, 4.4vw, 3rem) }
+  h2 { font-size: clamp(1.45rem, 2.4vw, 1.95rem); margin-bottom: .8rem }
+  p { margin: 0 0 1em; max-width: 62ch }
+  a { color: inherit; text-underline-offset: 3px }
+  code, pre { font-family: var(--code); font-size: .9em }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+  .away { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+  [id] { scroll-margin-top: 20px }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
+
+  .top { border-bottom: 1px solid var(--line) }
+  .top .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px }
+  .top a { display: inline-grid; align-items: center; min-height: 48px }
+  .name { font-family: var(--display); font-size: 19px; text-decoration: none }
+  .top nav { display: flex; gap: 22px; font-size: 16px }
+
+  .intro { padding-top: clamp(36px, 8vh, 80px); padding-bottom: 12px }
+  .intro p { color: var(--soft); margin: 14px 0 20px }
+  .ask { columns: 2; column-gap: clamp(32px, 6vw, 80px); padding: 0; margin: 0; list-style: none }
+  .ask li { break-inside: avoid }
+  .ask a { display: grid; align-items: center; min-height: 44px }
+
+  section { padding: clamp(40px, 7vh, 72px) 0; border-top: 1px solid var(--line) }
+  .intro + section { margin-top: 36px }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px clamp(32px, 6vw, 88px); align-items: start }
+  .short { font-weight: 600 }
+  pre { margin: 0 0 1em; padding: 14px 16px; overflow-x: auto; line-height: 1.55; font-size: 13.5px; background: #0b1c24; color: #e4eef2; border-radius: 10px }
+  .note { font-size: 15px; color: var(--soft) }
+  figure { margin: 0 }
+  figcaption { margin-top: 10px; font-size: 15px; color: var(--soft) }
+  .calm { display: none; margin-top: 10px; border-left: 4px solid var(--accent); padding-left: 12px; font-size: 15px }
+  @media (prefers-reduced-motion: reduce) { .calm { display: block } }
+
+  /* A small shop page, with real snow in it. */
+  #shop { position: relative; display: grid; align-content: center; justify-items: start; gap: 14px; min-height: 430px; padding: 36px clamp(24px, 6vw, 64px); background: #16324a; color: #eef4f6; border-radius: 16px }
+  #shop b { font: 500 27px/1.2 var(--display) }
+  #shop p { margin: 0; max-width: 24ch }
+  #shop label { display: grid; gap: 4px; font-size: 15px }
+  #shop input { width: 210px; min-height: 44px; padding: 0 12px; font: inherit; color: #14252d; background: #fff; border: 0; border-radius: 6px }
+  #shop .buy { min-height: 46px; padding: 0 22px; display: grid; place-items: center; background: #ffd45a; color: #14252d; font-weight: 600; border-radius: 6px }
+  .zones { position: absolute; inset: 0; opacity: .34; pointer-events: none } /* one see-through layer, so that areas which overlap look like one */
+  .zones i { position: absolute; background: #ffd45a; border-radius: 8px }
+  .do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding: 0; border: 0 }
+  .do button, .do span { min-height: 44px; padding: 0 16px; display: grid; place-items: center; font: inherit; color: inherit; background: none; border: 1px solid var(--soft); border-radius: 6px; cursor: pointer }
+  .do button[aria-pressed=true], .do :checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent) }
+  .do :focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px }
+  #quiet { display: grid; align-content: end; min-height: 320px; padding: 24px 28px; background: linear-gradient(#0e2233, #1d3d57); color: #eef4f6; border-radius: 16px }
+  #quiet b { font: 500 25px/1.2 var(--display) }
+
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 28px 0 0; padding: 0; list-style: none }
+  .three svg { display: block; width: 100%; height: auto }
+  .three b { display: block; margin-top: 12px }
+  .three p { margin: 2px 0 0; color: var(--soft); font-size: 16px }
+  .s { fill: none; stroke: var(--soft); stroke-width: 2 }
+  .f { fill: var(--track) }
+  .w { fill: var(--fall) }
+  .d { fill: none; stroke: var(--soft); stroke-width: 2; stroke-dasharray: 5 5 }
+
+  table { border-collapse: collapse; width: 100%; max-width: 62rem; margin-top: 8px }
+  th, td { text-align: left; vertical-align: top; padding: 12px 20px 12px 0; border-bottom: 1px solid var(--line) }
+  thead th { color: var(--soft) }
+  tbody th { font-weight: 400; width: 58% }
+  td { font-weight: 600 }
+
+  footer { border-top: 1px solid var(--line); padding: 32px 0 104px } /* room for the visitor button below */
+  footer p { margin: 0 }
+  @media (max-width: 860px) {
+    .two, .three { grid-template-columns: minmax(0, 1fr) }
+    .ask { columns: 1 }
+    .three li { display: grid; grid-template-columns: 130px 1fr; gap: 0 18px; align-items: center }
+    .three b { margin: 0 }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "seasonal-atmosphere": "./dist/index.js",
+  "seasonal-atmosphere/snow": "./dist/snow.js"
+} }
+</script>
+
+<header class="top">
+  <div class="wrap">
+    <a class="name" href="./">Seasonal Atmosphere</a>
+    <nav aria-label="Site"><a href="./">Try the scenes</a><a href="https://github.com/ShreyPurohit/seasonal-atmosphere">GitHub</a></nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap intro">
+    <h1>Questions people ask</h1>
+    <p>Most of these came up in the comments after the launch. The snow on this page is the real package, so you can check the answers yourself.</p>
+    <ul class="ask">
+      <li><a href="#text">Will it cover my text, buttons or forms?</a></li>
+      <li><a href="#pause">Does it stop when nobody can see it?</a></li>
+      <li><a href="#motion">What if someone doesn’t want motion?</a></li>
+      <li><a href="#gentle">Can I have only a little snow?</a></li>
+      <li><a href="#slow">Will it slow my website down?</a></li>
+      <li><a href="#work">Does it work with Next.js, Vue or my setup?</a></li>
+      <li><a href="#season">Can it pick the season by itself?</a></li>
+      <li><a href="#more">Will there be more scenes?</a></li>
+      <li><a href="#free">Is it free?</a></li>
+    </ul>
+  </div>
+
+  <section id="text">
+    <div class="wrap two">
+      <div>
+        <h2>Will it cover my text, buttons or forms?</h2>
+        <p class="short">No. Snow and the other scenes fade out before they reach them.</p>
+        <p>The package looks at your page first and finds the words, buttons and form fields. Each flake gets fainter as it comes close, and comes back in the empty space.</p>
+        <p>That matters most on a page where people do something, such as a checkout. The snow stays around the form, not on it.</p>
+        <p>Clicks go through the snow too, so every button works as usual.</p>
+      </div>
+      <figure>
+        <div id="shop">
+          <b>Winter sale</b>
+          <p>Free delivery on everything until Sunday.</p>
+          <label>Your email <input type="text" placeholder="you@example.com" autocomplete="off"></label>
+          <span class="buy">Add to basket</span>
+        </div>
+        <div class="do"><button type="button" id="zones" aria-pressed="false">Show the areas it avoids</button></div>
+        <figcaption>An example shop page with heavy snow. Nothing here is sent or sold.</figcaption>
+        <p class="calm">Your device asks for less motion, so there is no snow until you turn it on with the button in the bottom corner.</p>
+      </figure>
+    </div>
+  </section>
+
+  <section id="pause">
+    <div class="wrap">
+      <h2>Does it stop when nobody can see it?</h2>
+      <p class="short">Yes. It stops drawing when the tab is in the background, and carries on when you come back.</p>
+      <p>A scene that you keep inside one section also rests while that section is off the screen. A scene over the whole page keeps going while you scroll, because it is always in view.</p>
+      <ul class="three">
+        <li>
+          <svg viewBox="0 0 220 140" aria-hidden="true"><rect class="f" x="2" y="2" width="216" height="136" rx="8"/><rect class="s" x="2" y="2" width="216" height="136" rx="8"/><path class="s" d="M2 28h216M14 28V12h58v16"/><g class="w"><circle cx="40" cy="52" r="5"/><circle cx="84" cy="84" r="4"/><circle cx="120" cy="50" r="6"/><circle cx="160" cy="98" r="5"/><circle cx="190" cy="58" r="4"/><circle cx="52" cy="112" r="6"/><circle cx="112" cy="118" r="4"/></g></svg>
+          <div><b>You are looking at it</b><p>It moves.</p></div>
+        </li>
+        <li>
+          <svg viewBox="0 0 220 140" aria-hidden="true"><rect class="f" x="2" y="2" width="216" height="136" rx="8"/><rect class="s" x="2" y="2" width="216" height="136" rx="8"/><path class="s" d="M2 28h216M84 28V12h58v16"/><path class="d" d="M14 26V12h58v14"/><path d="M98 64v40M122 64v40" stroke="var(--soft)" stroke-width="9" stroke-linecap="round"/></svg>
+          <div><b>You open another tab</b><p>It stops drawing.</p></div>
+        </li>
+        <li>
+          <svg viewBox="0 0 220 140" aria-hidden="true"><rect class="d" x="40" y="4" width="140" height="44" rx="6"/><path d="M103 17v18M117 17v18" stroke="var(--soft)" stroke-width="6" stroke-linecap="round"/><rect class="f" x="2" y="60" width="216" height="78" rx="8"/><rect class="s" x="2" y="60" width="216" height="78" rx="8"/><path class="s" d="M24 84h120M24 100h160M24 116h90"/></svg>
+          <div><b>You scroll past its section</b><p>It rests until the section is back.</p></div>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="motion">
+    <div class="wrap">
+      <h2>What if someone doesn’t want motion?</h2>
+      <p class="short">Then they see none. The visitor decides, not the website.</p>
+      <p>Phones and computers have a setting for less motion, which helps people who get dizzy or distracted. The package follows it. There is also a small button in the corner that turns everything off.</p>
+      <table>
+        <thead><tr><th scope="col">What happens</th><th scope="col">What the visitor sees</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Their device asks for less motion</th><td>Nothing moves</td></tr>
+          <tr><th scope="row">They switch that setting on while your page is open</th><td>The scene fades out</td></tr>
+          <tr><th scope="row">With that setting on, they turn the scene on themselves</th><td>It shows, because they asked for it</td></tr>
+          <tr><th scope="row">They choose Off, then go to another page and come back</th><td>It stays off</td></tr>
+          <tr><th scope="row">They choose Off, then reload or return another day</th><td>It stays off</td></tr>
+          <tr><th scope="row">They choose Off while your site is open in a second tab</th><td>It goes off there too</td></tr>
+        </tbody>
+      </table>
+      <p class="note" style="margin-top:14px">The choice is kept in the visitor’s own browser, and nothing is sent anywhere. This demo site does not keep it, so that you can try everything again.</p>
+    </div>
+  </section>
+
+  <section id="gentle">
+    <div class="wrap two">
+      <div>
+        <h2>Can I have only a little snow?</h2>
+        <p class="short">Yes. Every scene comes in light, medium and heavy.</p>
+        <pre tabindex="0" aria-label="Code for light snow">import { start } from 'seasonal-atmosphere';
+import { snow } from 'seasonal-atmosphere/snow';
+
+start(snow(), { amount: 'light' });</pre>
+        <p>You choose how it starts. Visitors can change the amount with the button in the corner.</p>
+      </div>
+      <figure>
+        <div id="quiet"><b>A quiet winter evening</b></div>
+        <fieldset class="do">
+          <legend class="away">Amount of snow in this example</legend>
+          <label><input class="away" type="radio" name="amount" value="light" checked><span>Light</span></label>
+          <label><input class="away" type="radio" name="amount" value="medium"><span>Medium</span></label>
+          <label><input class="away" type="radio" name="amount" value="heavy"><span>Heavy</span></label>
+        </fieldset>
+        <p class="calm">Turn the snow on with the button in the bottom corner to compare the amounts.</p>
+      </figure>
+    </div>
+  </section>
+
+  <section id="slow">
+    <div class="wrap">
+      <h2>Will it slow my website down?</h2>
+      <p class="short">It is made to stay out of the way, but every moving effect uses some power.</p>
+      <p>One scene adds 17 to 19 KB, compressed. If a device struggles, the package draws 30 times a second instead of 60. If that is not enough, it shows fewer flakes.</p>
+      <p>On a long page, keep the scene in one section, such as the top. Then it rests as soon as people scroll on. It has not been measured on a slow phone yet, so try yours if many of your visitors use one.</p>
+      <pre tabindex="0" aria-label="Code for one section" style="max-width:40rem">start(snow(), { in: '#top' }); // the id of your section</pre>
+    </div>
+  </section>
+
+  <section id="work">
+    <div class="wrap">
+      <h2>Does it work with Next.js, Vue or my setup?</h2>
+      <p class="short">Yes, in React, Next.js, Vue, Nuxt, Svelte, Angular and plain JavaScript.</p>
+      <p>React has a ready-made component. For the others you call <code>start</code> when the page opens. <a href="https://github.com/ShreyPurohit/seasonal-atmosphere#readme">The guide on GitHub</a> has an example for each.</p>
+      <p class="note">Tested in the browser engines behind Chrome, Firefox and Safari, and by hand on an Android phone. Not yet tested on an iPhone or with a screen reader.</p>
+    </div>
+  </section>
+
+  <section id="season">
+    <div class="wrap two">
+      <div>
+        <h2>Can it pick the season by itself?</h2>
+        <p class="short">Not yet. You tell it the dates, once.</p>
+        <p>Write one line for each season. It repeats every year, and outside those dates nothing shows. Seasons differ around the world, so the dates are yours to choose.</p>
+        <p>An automatic mode has been asked for, and it is <a href="https://github.com/ShreyPurohit/seasonal-atmosphere/issues/1">open on GitHub</a>.</p>
+      </div>
+      <pre tabindex="0" aria-label="Code for two seasons">start(snow(), { from: '12-01', to: '02-29' });
+start(petals(), { from: '03-20', to: '05-10' });</pre>
+    </div>
+  </section>
+
+  <section id="more">
+    <div class="wrap">
+      <h2>Will there be more scenes?</h2>
+      <p class="short">Maybe. Nothing is promised yet.</p>
+      <p>Today there are six: snow, rain, petals, leaves, dandelion seeds and fireflies. One lovely idea from the comments is harmattan, the dusty wind of West Africa. I would rather have a few beautiful scenes than many ordinary ones.</p>
+      <p>Is there weather where you live that is missing? <a href="https://github.com/ShreyPurohit/seasonal-atmosphere/issues">Tell me on GitHub</a>.</p>
+    </div>
+  </section>
+
+  <section id="free">
+    <div class="wrap">
+      <h2>Is it free?</h2>
+      <p><strong>Yes, also for work projects.</strong> It is open source under the MIT licence, so you can use it, change it and share it. Keep the licence text with copies of the code.</p>
+      <p><a href="./">Try all six scenes</a></p>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap"><p>Made by <a href="https://shreypurohit.vercel.app/">Shrey Purohit</a></p></div></footer>
+
+<script type="module">
+  import { start } from 'seasonal-atmosphere';
+  import { snow } from 'seasonal-atmosphere/snow';
+
+  const $ = (id) => document.getElementById(id);
+  start(snow(), { in: '#shop', amount: 'heavy', remember: false });
+  const quiet = start(snow(), { in: '#quiet', amount: 'light', remember: false });
+  for (const input of document.querySelectorAll('input[name=amount]')) input.onchange = () => quiet.change({ amount: input.value });
+
+  // Marks what the package keeps clear of, with about the same room around it as it leaves.
+  const shop = $('shop'), button = $('zones');
+  function frames() {
+    shop.querySelector('.zones')?.remove();
+    if (button.getAttribute('aria-pressed') !== 'true') return;
+    const layer = document.createElement('div');
+    layer.className = 'zones';
+    const from = shop.getBoundingClientRect(), range = document.createRange();
+    for (const e of shop.querySelectorAll('b, p, label, input, .buy')) {
+      let r = e.getBoundingClientRect(), room = 12;
+      if (!e.matches('input, .buy')) {
+        range.selectNodeContents(e.matches('label') ? e.firstChild : e);
+        r = range.getBoundingClientRect();
+        room = 16;
+      }
+      const z = document.createElement('i');
+      z.style.cssText = `left:${r.left - from.left - room}px;top:${r.top - from.top - room}px;width:${r.width + room * 2}px;height:${r.height + room * 2}px`;
+      layer.append(z);
+    }
+    shop.append(layer);
+  }
+  button.onclick = () => {
+    button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') !== 'true');
+    frames();
+  };
+  addEventListener('resize', frames);
+</script>
+</html>
